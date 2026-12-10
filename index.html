@@ -197,7 +197,7 @@ async function renew(){
   catch(e){return false}}
 function gate(msg){
   $('app').hidden=true;const g=$('gate');g.hidden=false;
-  g.innerHTML=`<h1>Network CRM</h1><p>${escH(msg||'Sign in with a link sent to your email.')}</p>
+  g.innerHTML=`<img src="crm-icon-180.png" alt="" width="56" height="56" style="border-radius:13px;display:block;margin-bottom:14px"><h1>Network CRM</h1><p>${escH(msg||'Sign in with a link sent to your email.')}</p>
     <form id="lf"><input type="email" id="le" autocomplete="email" required aria-label="Email">
     <button class="btn go" type="submit">Send login link</button></form><p id="lm" class="src"></p>`;
   $('le').value=C.email;
