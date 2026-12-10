@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network CRM</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><g stroke='%23fff' stroke-opacity='.7' stroke-width='3.8'><path d='M32 30 16 18M32 30 48 18M32 30 19 48M32 30 46 46'/></g><g fill='%23fff'><circle cx='32' cy='30' r='8.5'/><circle cx='16' cy='18' r='5.5'/><circle cx='48' cy='18' r='5.5'/><circle cx='19' cy='48' r='5.5'/><circle cx='46' cy='46' r='5.5'/></g></svg>">
+<meta name="crm-token" content="__REMOTE__">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="crm-icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-title" content="CRM">
+<style>
+/* VOICE: calm, exact, a private working tool; facts first, no decoration.
+   LOOK (Tiago, 09/12/2026): simple and streamlined — light gray ground, white panels, one blue accent, red only
+   for overdue. LAYOUT: thin top strip (title + counts + tools); the contact card on the left, a narrow list of
+   thin one-line rows on the right, sorted by clicking its column headers. Stacked on narrow windows. */
+:root{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--line:#e3e6ea;--ink:#1c2127;--mute:#6b7280;--sky:#2563eb;--pink:#d92d20;--amber:#b45309;--hover:#f3f5f8;--sel:#eaf1fe}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--sky)}
+.top{padding:12px max(2vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-weight:600;font-size:17px;line-height:1.2;margin:0;letter-spacing:-.01em}
+.stats{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.stat b{font-weight:600;color:var(--ink);margin-right:4px;font-variant-numeric:tabular-nums}
+.stat.hot b{color:var(--pink)}
+.tools{display:flex;flex-wrap:wrap;gap:6px;padding:8px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line)}
+.tools input[type=search]{flex:1 1 100%}.tools select{flex:1 1 auto}.tools .btn{flex:0 0 auto;padding:0 10px}
+input,select,textarea{height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:14px}
+textarea{height:auto;min-height:64px;padding:8px 10px;width:100%;resize:vertical}
+.btn{height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:0 12px;cursor:pointer;white-space:nowrap;font-size:14px}
+.btn:hover{background:var(--hover)}
+.btn.go{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:600}
+.btn.go:hover{filter:brightness(.95)}
+.btn.on{border-color:var(--pink);color:var(--pink);background:#fdf1f0}
+.btn.sm{height:26px;padding:0 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;padding:14px max(2vw,16px);min-height:70vh}
+#card{order:1}#side{order:2}
+#side,#card{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 80px)}
+#card{overflow:auto}#side{display:flex;flex-direction:column;overflow:hidden}#list{overflow:auto;flex:1}
+.row,.hd{display:grid;grid-template-columns:minmax(0,1fr) 78px 62px 62px;gap:8px;align-items:center}
+.row{padding:4px 12px;border:0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;line-height:1.35}
+.row:hover{background:var(--hover)}.row.sel{background:var(--sel)}
+.nm{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small{font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
+.ty{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt{text-align:right;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt.pl{color:var(--amber);font-style:italic}
+.late .due,.tk.od{color:var(--pink);font-weight:600}.soon .due{color:var(--amber)}
+.hd{padding:0 12px;color:var(--mute);font-size:11px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.hd .sb{background:none;border:0;padding:6px 0;cursor:pointer;color:inherit;font:inherit;display:flex;gap:3px;align-items:center;white-space:nowrap;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.hd .sb.r{justify-self:end}
+.hd .sb:hover,.hd .sb[aria-sort=ascending],.hd .sb[aria-sort=descending]{color:var(--ink)}
+.hd .sb i{font-style:normal;opacity:.35}
+.hd .sb[aria-sort=ascending] i,.hd .sb[aria-sort=descending] i{opacity:1;color:var(--sky)}
+.hd .n{font-weight:400;text-transform:none;letter-spacing:0;margin-left:4px}
+.gh{padding:3px 12px;font-size:11px;font-weight:600;color:var(--mute);background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.04em}
+#card{padding:18px 22px}
+#card h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 2px}
+.meta{color:var(--mute);margin:0 0 6px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.kpi{background:var(--bg);border-radius:6px;padding:8px 12px}
+.kpi span{color:var(--mute);font-size:12px;display:block}.kpi b{font-size:16px;font-weight:600;white-space:nowrap}
+.kpi.late b{color:var(--pink)}
+section{margin-top:20px}
+section h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+section h3 small{font-weight:400;font-size:12px;text-transform:none;letter-spacing:0}
+ul.items{list-style:none;margin:0;padding:0}
+ul.items>li{padding:8px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:10px;font-size:14px;align-items:start;white-space:pre-line}
+ul.items>li .d{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.tag{display:inline-block;font-size:12px;border-radius:4px;padding:0 6px;margin-right:6px;color:var(--mute);background:var(--bg)}
+.tag.m{color:var(--sky);background:var(--sel)}.tag.p{color:var(--amber);background:#fdf4e7}
+.x{text-decoration:line-through;opacity:.6}
+.src{color:var(--mute);font-size:12px}
+.hand{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-bottom:6px}
+section.who{margin:0 0 12px}.meta a{color:var(--ink);text-decoration:none}.meta a:hover{color:var(--sky);text-decoration:underline}
+section.prof{margin:0 0 16px}section.li{margin:0 0 16px}section.li .hl{margin:0 0 2px;font-size:14px}ul.tl{list-style:none;margin:6px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line);font-size:14px}ul.tl li{margin:0 0 6px;position:relative}ul.tl li:before{content:'';position:absolute;left:-17px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--line)}ul.tl li.now:before{background:var(--sky)}ul.tl .d{color:var(--mute);font-size:12px;display:block}ul.bul{margin:0;padding-left:18px;font-size:14px}ul.bul li{margin:3px 0}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.form{background:var(--bg);border-radius:6px;padding:12px;margin-top:10px}
+.form b{font-size:14px}
+.f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.f>*{flex:1 1 130px}.f>.btn{flex:0 0 auto}
+.f label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:10px 16px;max-width:min(90vw,640px);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+#toast.show{opacity:1}#toast.err{background:var(--pink)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+#gate{max-width:640px;margin:10vh auto;padding:0 20px}
+.err{color:var(--pink)}
+.back{display:none}
+.nx{font-size:13px}.nx b{color:var(--sky);font-weight:600}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;white-space:normal}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:end;white-space:normal}
+#viewer{position:fixed;inset:4vh 4vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;z-index:10;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+#viewer[hidden]{display:none}
+#viewer header{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+#viewer header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vbody{padding:6px 18px 18px;overflow:auto;flex:1;font-size:14px}
+#vbody h4{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:16px 0 6px;display:flex;gap:8px;align-items:center}
+#vbody p{margin:0 0 8px;white-space:pre-line}
+#vbody pre{margin:0;padding:12px;background:var(--bg);border-radius:6px;overflow:auto;white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:none}
+.msg{border-top:1px solid var(--line);padding:10px 0}.msg .src{display:block;margin-bottom:4px}
+.lnk{background:none;border:0;padding:0;color:var(--sky);cursor:pointer;font:inherit}.lnk:hover{text-decoration:underline}
+.now{margin:2px 0 10px;font-size:15px}.now+.bday{margin-top:-6px}.bday{font-size:14px}.bday.near span{color:var(--amber);font-weight:600}.now b{color:var(--mute);font-weight:600;margin-right:4px}
+section.car{margin:0 0 14px}section.car>details>summary{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+section h3 .btn{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+li.up>.acts{grid-column:2;justify-self:start;margin-top:4px}
+li.up{background:#fdf9f1;border-radius:6px;padding:10px 8px!important;border-top:0!important;margin-bottom:6px}
+.tp{margin-top:6px;font-size:13px;white-space:normal}.tp>b{font-size:12px;color:var(--amber)}
+#viewer.sm{inset:12vh max(4vw,calc(50vw - 380px)) auto;max-height:76vh}
+details.fold{grid-column:2/-1;margin-top:2px}details.fold>ul.items{border-left:2px solid var(--line);padding-left:10px}details.fold>summary{cursor:pointer;color:var(--muted);font-size:13px}details.fold ul.items>li{font-size:13px;grid-template-columns:74px minmax(0,1fr) auto;gap:8px}
+.sdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:middle}
+section.sugs{background:color-mix(in srgb,var(--amber) 8%,transparent);border-radius:8px;padding:4px 10px}
+button.stat{font:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}button.stat.on b,button.stat.sug b{color:var(--amber)}button.stat.on{text-decoration:underline}
+details.older>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:8px 0 2px}
+.det{margin:10px 0 4px}.dr{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.dr>span:first-child{flex:1;overflow-wrap:anywhere}
+.xb{color:var(--mute)}.xb:hover{color:var(--pink);border-color:var(--pink)}
+.sum{cursor:default}.sum.more{cursor:pointer}.sum.more:hover{color:var(--sky)}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
+.row.mt,.hd.mt{display:block}.row.mt{padding:6px 12px}.row.mt .nm{display:block}
+.mi{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mi b{color:var(--ink);font-weight:600}
+@media(max-width:820px){main{grid-template-columns:1fr}#side,#card{max-height:none;order:0}
+ main.open #side{display:none}main:not(.open) #card{display:none}.back{display:inline-flex;align-items:center;margin-bottom:12px}}
+@media(max-width:600px){.row,.hd{grid-template-columns:minmax(0,1fr) 62px}.row .last,.hd .last,.row .ty,.hd .ty{display:none}.kpis{grid-template-columns:1fr 1fr}
+ /* phone (Tiago, 10/12/2026): 16px inputs (no iOS zoom on focus), taller rows to tap, the date above the text, the way back always in reach */
+ input,select,textarea{font-size:16px}.row{padding:9px 12px}.row.mt{padding:8px 12px}.nm{font-size:14px}
+ main{padding:8px;gap:8px}#card{padding:12px 14px;overflow:visible}
+ .back{position:sticky;top:8px;z-index:2;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+ ul.items>li{grid-template-columns:minmax(0,1fr);gap:2px}ul.items>li>.btn,ul.items>li>.acts,li.up>.acts,details.fold{grid-column:1/-1;justify-self:start}
+ details.fold ul.items>li{grid-template-columns:minmax(0,1fr)}li.up{padding:10px!important}}
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>Network CRM</h1>
+  <p id="gmsg">Reading crm.db…</p>
+</div>
+<div id="app" hidden>
+  <header class="top">
+    <h1>Network CRM</h1>
+    <div class="stats" id="stats"></div>
+  </header>
+  <main id="main">
+    <div id="side">
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search name, company, type, email, notes" aria-label="Search contacts">
+      <select id="grp" aria-label="Type"><option value="">All types</option></select>
+      <select id="prj" aria-label="Project"><option value="">All projects</option></select>
+      <button class="btn" id="late" type="button" aria-pressed="false">Overdue only</button>
+      <button class="btn" id="add" type="button">New contact</button>
+      <button class="btn" id="refresh" type="button" title="Re-read crm.db" aria-label="Refresh">↻</button>
+    </div>
+      <div id="list" role="list"></div>
+    </div>
+    <div id="card"><p class="empty">Pick a contact.</p></div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vname" hidden><header><b id="vname"></b><button type="button" class="btn sm" id="vx">Close</button></header><div id="vbody"></div></div>
+<script>window.CRM_CONF={"url": "https://oxkjkqnezflzuetzlcyd.supabase.co", "anon": "sb_publishable_o3h-2P3mBUaQNBiB2Kl_WA_PRqjtMNK", "email": "tiago.mota@gmail.com"};</script>
+<script>
+/* Network CRM on the phone (Tiago, 10/12/2026): built into the GitHub Pages copy by hub/crm_publish.py, never into the
+   local page. Sign-in with a one-time link to the allowed email (Supabase Auth, sign-ups off), then the page reads the
+   one snapshot row the Mac uploads (row-level security: only that email). Read-only: buttons that change the CRM, and
+   the full-email and file viewers (they need the Mac), are hidden. The session is kept in this browser only. */
+(function(){
+const C=window.CRM_CONF,K='crm-session';
+const store={get(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}},
+  set(v){try{localStorage.setItem(K,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(K)}catch(e){}}};
+let ses=store.get();
+const $=id=>document.getElementById(id);
+const escH=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.documentElement.classList.add('ro');
+const st=document.createElement('style');
+st.textContent='.ro #card .btn:not(.back),.ro #add,.ro #edd,.ro #propbtn,.ro #logbtn,.ro #card .acts{display:none!important}'+
+  '.copy{font-size:12px;color:var(--mute);margin-left:auto;display:flex;gap:10px;align-items:center}'+
+  '#gate form{display:flex;flex-direction:column;gap:8px;max-width:360px}#gate input{font-size:16px;height:40px}#gate .btn{height:40px}';
+document.head.appendChild(st);
+
+function fromHash(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('access_token')){
+    ses={access:h.get('access_token'),refresh:h.get('refresh_token'),exp:Date.now()+1000*(+h.get('expires_in')||3600)};
+    store.set(ses);history.replaceState(null,'',location.pathname+location.search);return true}
+  if(h.get('error_description')){history.replaceState(null,'',location.pathname+location.search);return h.get('error_description')}
+  return false}
+async function renew(){
+  if(!ses||!ses.refresh)return false;
+  try{const r=await fetch(C.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',
+      headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:ses.refresh})});
+    if(!r.ok)return false;const j=await r.json();
+    ses={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+1000*(j.expires_in||3600)};store.set(ses);return true}
+  catch(e){return false}}
+function gate(msg){
+  $('app').hidden=true;const g=$('gate');g.hidden=false;
+  g.innerHTML=`<h1>Network CRM</h1><p>${escH(msg||'Sign in with a link sent to your email.')}</p>
+    <form id="lf"><input type="email" id="le" autocomplete="email" required aria-label="Email">
+    <button class="btn go" type="submit">Send login link</button></form><p id="lm" class="src"></p>`;
+  $('le').value=C.email;
+  $('lf').onsubmit=async e=>{e.preventDefault();const m=$('lm');m.textContent='Sending…';
+    try{const r=await fetch(C.url+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',
+        headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({email:$('le').value.trim(),create_user:false})});
+      m.textContent=r.ok?'Done: open the link in that email on this phone.':'Could not send the link ('+r.status+').'}
+    catch(err){m.textContent='No connection.'}}}
+function signOut(){store.clear();ses=null;gate('Signed out.')}
+function stamp(at){
+  const top=document.querySelector('.top');if(!top)return;let el=top.querySelector('.copy');
+  if(!el){el=document.createElement('div');el.className='copy';top.appendChild(el)}
+  const d=new Date(at),p=n=>String(n).padStart(2,'0');
+  el.innerHTML=`<span>Read-only copy of ${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}</span><button type="button" class="btn sm" id="signout">Sign out</button>`;
+  $('signout').onclick=signOut}
+async function ready(){
+  const h=fromHash();
+  if(typeof h==='string'){gate('The link did not work: '+h);return false}
+  if(!ses){gate();return false}
+  if(Date.now()>ses.exp-60000&&!await renew()){store.clear();ses=null;gate('Your session ended. Sign in again.');return false}
+  return true}
+async function read(again){
+  if(!ses){gate();return {ok:false,data:null,message:'signed out'}}
+  if(Date.now()>ses.exp-60000)await renew();
+  const r=await fetch(C.url+'/rest/v1/crm_snapshot?id=eq.1&select=data,updated_at',
+    {headers:{apikey:C.anon,Authorization:'Bearer '+ses.access},cache:'no-store'});
+  if(r.status===401&&again&&await renew())return read(false);
+  if(r.status===401){store.clear();ses=null;gate('Your session ended. Sign in again.');return {ok:false,data:null,message:'signed out'}}
+  if(!r.ok)return {ok:false,data:null,message:'HTTP '+r.status};
+  const rows=await r.json();
+  if(!rows.length)return {ok:false,data:null,message:'no copy yet, or this email may not read it'};
+  stamp(rows[0].updated_at);return {ok:true,data:rows[0].data,message:''}}
+window.CRM_REMOTE={ready,
+  api:async(path,body)=>{
+    if(path==='/api/export'&&!body){try{return await read(true)}catch(e){return {ok:false,data:null,message:'No connection.'}}}
+    return {ok:false,data:null,message:'On the phone the CRM is read-only; full emails and files open on the Mac.'}}};
+})();
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MK=new Set(['breakfast','lunch','coffee','dinner','call','meeting','visit']);
+const KINDS=['breakfast','lunch','coffee','dinner','call','meeting','visit','business','email-in','email-out','message','other'];
+const PNAMES=Object.fromEntries([['network','Network'],['network/ronda-pos-ttw/head-hunters','Ronda pós-TTW · Head hunters'],['network/ronda-pos-ttw/top-level','Ronda pós-TTW · Top level'],['network/ronda-pos-ttw/entrepreneurs','Ronda pós-TTW · Entrepreneurs'],['network/ronda-pos-ttw/payments','Ronda pós-TTW · Payments'],['network/ronda-pos-ttw/porto','Ronda pós-TTW · Porto'],['network/ronda-pos-ttw','Ronda pós-TTW (no sub-project)']]);
+let PROJECTS=Object.entries(PNAMES);
+let openEdit=null,lastRead=0,D=null,sel=null,onlyLate=false,onlySug=false,busy=false,mode=null,SORT={k:'due',dir:1};
+
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=s=>{const [y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const days=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const fmt=s=>{if(!s)return '—';const [y,m,d]=s.slice(0,10).split('-');return `${d}/${m}/${y}`};
+/* a date as precise as it is known (YYYY, YYYY-MM or YYYY-MM-DD) */
+const fmtp=s=>{if(!s)return '';const p=String(s).slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:p.length===2?`${p[1]}/${p[0]}`:p[0]};
+/* a role's dates, without a start that is only the day it was recorded (the project's import, not a fact) */
+const roleSpan=r=>{const since=r.since&&!(r.added_at&&String(r.added_at).slice(0,10)===String(r.since).slice(0,10))?r.since:null;
+  return since||r.until?[since?fmtp(since):'',r.until?fmtp(r.until):'now'].join(' – '):''};
+const fmts=s=>{if(!s)return '—';const [y,m,d]=s.slice(0,10).split('-');return `${d}/${m}/${y.slice(2)}`};
+let tt;function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='show'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className=err?'err':'',err?9000:4000)}
+
+/* --- the hub's local server: reads crm.db, writes through the same hub crm commands --- */
+let TOKEN=document.querySelector('meta[name=crm-token]').content;
+/* the phone copy (GitHub Pages) reads Supabase through crm_remote.js instead of this server; absent here */
+const REMOTE=window.CRM_REMOTE||null;
+/* the server issues a new token at each restart: a page left open fetches it again from its own server (other sites
+   cannot read it) and retries once, instead of failing with "missing token" */
+async function newToken(){try{const h=await (await fetch(location.pathname,{cache:'no-store'})).text();
+  const m=h.match(/name="crm-token" content="([^"]+)"/);if(m&&!m[1].startsWith('__')&&m[1]!==TOKEN){TOKEN=m[1];return true}}catch(e){}return false}
+async function api(path,body,again=true){
+  if(REMOTE)return REMOTE.api(path,body);
+  try{const r=await fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-CRM-Token':TOKEN},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'});
+    if(r.status===403&&again&&await newToken())return api(path,body,false);
+    let j=null;try{j=await r.json()}catch(e){}
+    return {ok:r.ok&&(!j||j.ok!==false),data:j,message:(j&&(j.message||j.error))||('HTTP '+r.status)}}
+  catch(e){return {ok:false,data:null,message:'The CRM server is not running. Start it with: python3 -m hub crm serve'}}
+}
+async function refresh(){
+  const r=await api('/api/export');
+  if(!r.ok){toast('Could not read crm.db: '+r.message,true);return false}
+  D=r.data;lastRead=Date.now();D.contacts.forEach(c=>c._h=hay(c));
+  if(Array.isArray(D.projects)&&D.projects.length)PROJECTS=D.projects.map(k=>[k,PNAMES[k]||k]);
+  const groups=[...new Set(D.contacts.map(c=>c.group).filter(Boolean))].sort();
+  const pj=firstRead?MEET:$('prj').value;firstRead=false;$('prj').innerHTML='<option value="">All projects</option>'+`<option value="${MEET}"${pj===MEET?' selected':''}>Meetings</option>`+(D.project_names||[]).map(x=>`<option${x===pj?' selected':''}>${esc(x)}</option>`).join('');
+  const g=$('grp').value;$('grp').innerHTML='<option value="">All types</option>'+groups.map(x=>`<option${x===g?' selected':''}>${esc(x)}</option>`).join('');
+  stats();render();if(mode!=='new')card(sel);return true;
+}
+async function write(args,okMsg){
+  if(busy)return false;busy=true;document.querySelectorAll('#card .btn').forEach(b=>b.disabled=true);
+  const r=await api('/api/crm',{args});busy=false;
+  if(!r.ok){toast(r.message||'The CRM refused the change.',true);document.querySelectorAll('#card .btn').forEach(b=>b.disabled=false);return false}
+  toast(okMsg||r.message||'Saved.');await refresh();return true;
+}
+
+/* "Meetings" in the project selector (Tiago, 10/12/2026): every meeting, call or lunch from today on (planned or in the
+   calendar), one row each, under its date, soonest first */
+const MEET='__meetings__';
+let firstRead=true;   /* Meetings is the view the page opens on (Tiago, 10/12/2026) */
+const meetMode=()=>!!D&&$('prj').value===MEET;
+const ahead=c=>(c.upcoming||[]).filter(u=>u.date>=today());
+/* the due date belongs to Regular Lunches; elsewhere the last column is the next open task (Tiago, 10/12/2026) */
+const lunchMode=()=>!!D&&$('prj').value===(D.due_project||'Regular Lunches');
+const nextTask=c=>c.actions.filter(a=>!['done','dropped'].includes(a.status)&&a.due).sort((x,y)=>x.due.localeCompare(y.due))[0]||null;
+function state(c){if(!c.due)return '';const t=today();if(c.due<t)return 'late';if(days(t,c.due)<=30)return 'soon';return ''}
+function hay(c){return [c.name,c.company,c.group,c.role,...c.aliases,...c.emails,...c.phones,...c.roles.map(r=>r.org),...c.notes.map(n=>n.text),...c.meetings.map(m=>m.summary+' '+(m.next||''))].join(' ').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+
+function stats(){
+  const a=D.contacts.filter(c=>c.status==='active');
+  const late=a.filter(c=>state(c)==='late').length,soon=a.filter(c=>state(c)==='soon').length;
+  const acts=a.reduce((n,c)=>n+c.actions.filter(x=>!['done','dropped'].includes(x.status)).length,0);
+  const sugN=a.reduce((n,c)=>n+(c.suggestions||[]).length,0);
+  $('stats').innerHTML=`<div class="stat"><b>${a.length}</b><span>contacts</span></div><div class="stat hot"><b>${late}</b><span>overdue</span></div><div class="stat"><b>${soon}</b><span>due in 30 days</span></div><div class="stat"><b>${acts}</b><span>open actions</span></div>${sugN?`<button type="button" class="stat sug${onlySug?' on':''}" id="sugstat" title="Show only the contacts with suggested actions" aria-pressed="${onlySug}"><b>${sugN}</b><span>to decide</span></button>`:''}`;
+  const ss=$('sugstat');if(ss)ss.onclick=()=>{onlySug=!onlySug;render()};
+}
+/* sorting by name goes by last name and groups by its first letter; by type groups by type (Tiago, 09/12/2026) */
+const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const surname=c=>{const w=String(c.name||'').trim().split(/\s+/);return w[w.length-1]||''};
+function rows(){
+  const q=fold($('q').value).trim().split(/\s+/).filter(Boolean);
+  const g=$('grp').value,pj=$('prj').value,{k,dir}=SORT;
+  const r=D.contacts.filter(c=>(!g||c.group===g)&&(!pj||(pj===MEET?ahead(c).length>0:(c.projects||[]).includes(pj)))&&(!onlySug||(c.suggestions||[]).length>0)&&(!onlyLate||(lunchMode()?state(c)==='late':(n=>!!n&&n.due<today())(nextTask(c))))&&q.every(w=>c._h.includes(w)));
+  const nm=(a,b)=>fold(surname(a)).localeCompare(fold(surname(b)),'pt')||a.name.localeCompare(b.name,'pt');
+  const val={group:c=>c.group,last:c=>c.last,due:c=>lunchMode()?c.due:(nextTask(c)||{}).due}[k];
+  /* empty values always last, whatever the direction */
+  return r.sort((a,b)=>{if(!val)return dir*nm(a,b);const x=val(a)||'',y=val(b)||'';if(!x!==!y)return x?-1:1;
+    return dir*x.localeCompare(y,'pt')||(k==='group'?nm(a,b):0)||nm(a,b)});
+}
+const COLS=[['name','Name',''],['group','Type','ty'],['last','Last met','last r'],['due','Due','r']];
+function setSort(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:k==='last'?-1:1};try{localStorage.setItem('crm-sort2',JSON.stringify(SORT))}catch(e){}render()}
+function heading(c){if(SORT.k==='name'){const l=fold(surname(c)).replace(/^[^a-z]+/,'').charAt(0).toUpperCase();return l||'#'}
+  if(SORT.k==='group')return c.group||'No type';return null}
+function meetRows(r){
+  const m=r.flatMap(c=>ahead(c).map(u=>({c,u}))).sort((a,b)=>a.u.date.localeCompare(b.u.date)||(a.u.time||'').localeCompare(b.u.time||'')||a.c.name.localeCompare(b.c.name,'pt'));
+  let lastH,h=`<div class="hd mt"><span class="sb">Meeting <span class="n">${m.length}</span></span></div>`;
+  if(!m.length)h+='<p class="empty" style="padding:12px">No meetings ahead.</p>';
+  h+=m.map(({c,u})=>{const t=today(),hh=(u.date===t?'Today · ':days(t,u.date)===1?'Tomorrow · ':'')+fmt(u.date);
+    let gh='';if(hh!==lastH){lastH=hh;gh=`<div class="gh">${esc(hh)}</div>`}
+    return gh+`<button type="button" role="listitem" class="row mt ${c.key===sel?'sel':''}" data-k="${esc(c.key)}">
+      <span class="nm" title="${esc([c.name,c.company,u.event||u.title].filter(Boolean).join(' · '))}">${esc(c.name)}${c.company?`<small>${esc(c.company)}</small>`:''}</span>
+      <span class="mi">${[u.time?`<b>${esc(u.time)}</b>`:'',esc(u.kind||''),esc(u.location||'')].filter(Boolean).join(' · ')}</span></button>`}).join('');
+  $('list').innerHTML=h;
+}
+function render(){
+  const r=rows();let lastH;
+  if(meetMode())return meetRows(r);
+  const hd=COLS.map(([k,lab,cls])=>{if(k==='due'&&!lunchMode())lab='Next';const on=SORT.k===k,ar=on?(SORT.dir>0?'↑':'↓'):'↕';
+    return `<button type="button" class="sb ${cls}" data-sort="${k}" aria-sort="${on?(SORT.dir>0?'ascending':'descending'):'none'}" title="Sort by ${lab.toLowerCase()}">${lab} <i>${ar}</i>${k==='name'?`<span class="n">${r.length}</span>`:''}</button>`}).join('');
+  let h=`<div class="hd">${hd}</div>`;
+  if(!r.length)h+='<p class="empty" style="padding:12px">No contact matches.</p>';
+  h+=r.map(c=>{
+    const hh=heading(c);let gh='';if(hh!==null&&hh!==lastH){lastH=hh;gh=`<div class="gh">${esc(hh)}</div>`}
+    return gh+`<button type="button" role="listitem" class="row ${state(c)} ${c.key===sel?'sel':''}" data-k="${esc(c.key)}">
+      <span class="nm" title="${esc([c.name,c.company].filter(Boolean).join(' · '))}">${(c.suggestions||[]).length?`<i class="sdot" title="${c.suggestions.length} suggested action${c.suggestions.length>1?'s':''} to decide"></i>`:''}${esc(c.name)}${c.company?`<small>${esc(c.company)}</small>`:''}${c.status!=='active'?`<small>${esc(c.status)}</small>`:''}</span>
+      <span class="ty">${esc(c.group||'')}</span>
+      <span class="dt last${c.pending?' pl':''}"${c.pending?' title="planned"':''}>${esc(fmts(c.last))}</span>
+      ${lunchMode()?`<span class="dt due" title="${c.frequency?'every '+esc(c.frequency)+' months':'frequency not tracked'}">${esc(fmts(c.due))}</span>`:(n=>`<span class="dt tk${n&&n.due<today()?' od':''}" title="${n?esc(n.title):'no open task with a date'}">${n?esc(fmts(n.due)):''}</span>`)(nextTask(c))}</button>`}).join('');
+  $('list').innerHTML=h;
+}
+/* talking points: Tiago edits them (one per line); Network CRM keeps them (crm points), the model never overwrites */
+const upOf=(c,m)=>(c.upcoming||[]).find(u=>u.interaction===m.id);
+const ptsField=u=>`<label class="src">Talking points: one per line<textarea class="ept" style="min-height:96px">${esc((u.points||[]).join('\n'))}</textarea></label>${u.points_manual?`<div class="f"><button type="button" class="btn sm ptsreset" data-i="${esc(u.interaction||'')}">Back to suggested points</button></div>`:''}`;
+const ptsArgs=(f,u,target)=>{const t=f.querySelector('.ept');if(!t)return null;const v=t.value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
+  if(v===(u.points||[]).join('\n'))return null;return ['points',...target,v?'--set='+v:'--clear']};
+const bindPtsReset=(f,u,target)=>{const r=f&&f.querySelector('.ptsreset');if(r)r.onclick=()=>write(['points',...target,'--clear'],'Back to the suggested points.')};
+/* every interaction, the ones folded inside a meeting included */
+const allInter=c=>{const t=[...c.meetings,...c.email_history];return [...t,...t.flatMap(m=>m.folded||[])]};
+const li=(d,body,btn='')=>`<li><span class="d">${esc(fmt(d))}</span><span>${body}</span>${btn}</li>`;
+/* interactions: what is planned, then the 3 most recent; older ones fold under "Older interactions" (Tiago, 10/12/2026) */
+const RECENT=3;
+const interList=(arr,f,empty)=>{if(!arr.length)return `<p class="empty">${empty}</p>`;
+  const up=arr.filter(x=>x.up),past=arr.filter(x=>!x.up),shown=[...up,...past.slice(0,RECENT)],old=past.slice(RECENT);
+  return `<ul class="items">${shown.map(f).join('')}</ul>`+(old.length?`<details class="older"><summary>Older interactions (${old.length})</summary><ul class="items">${old.map(f).join('')}</ul></details>`:'')};
+/* Next actions: only the next one; the rest fold under "N more" (Tiago, 10/12/2026) */
+const nextList=(arr,f)=>!arr.length?'<p class="empty">No open actions.</p>':`<ul class="items">${f(arr[0])}</ul>`+(arr.length>1?`<details class="older"><summary>${arr.length-1} more</summary><ul class="items">${arr.slice(1).map(f).join('')}</ul></details>`:'');
+const list=(arr,f,empty)=>arr.length?`<ul class="items">${arr.map(f).join('')}</ul>`:`<p class="empty">${empty}</p>`;
+const opts=(arr,v)=>arr.map(o=>{const [val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}"${val===v?' selected':''}>${esc(lab)}</option>`}).join('');
+const groupList=()=>`<datalist id="groups">${[...new Set(D.contacts.map(c=>c.group).filter(Boolean))].sort().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`;
+
+/* an xlsx placeholder ("Last no CRM Networking.xlsx …") says nothing: the kind tag is enough (Tiago, 10/12/2026) */
+const PLACEHOLDER=/^Last no CRM Networking\.xlsx( \(tipo não indicado\))?$/;
+const shown=m=>PLACEHOLDER.test(m.summary||'')?'':(m.brief||(m.subject?(m.summary||'').replace(/\s*\[[^\[\]]+\]\s*$/,''):m.summary)||'');
+const hasMore=m=>!!(m.brief||(m.files||[]).length||(m.from_email||[]).length||m.subject||(m.summary||'').length>240);
+/* LinkedIn: the newest saved profile (crm linkedin), career newest first */
+function linkedin(c){const L=c.linkedin;if(!L)return '';
+  const ym=x=>{const p=String(x).split('-');return p.length===1?p[0]:p.length===2?p[1]+'/'+p[0]:fmt(x)};
+  const url=L.url&&/^https:\/\/www\.linkedin\.com\/in\//.test(L.url)?L.url:null;
+  const span=(a,b)=>[a,b===undefined?null:(b||'now')].filter(x=>x!==null&&x!=='').map(x=>x==='now'?'now':esc(ym(x))).join(' – ');
+  const car=(L.career||[]).map(p=>`<li class="${p.to?'':'now'}"><b>${esc(p.role||'')}</b> · ${esc(p.org||'')}${p.kind&&p.kind!=='main'?' <span class="tag">'+esc(p.kind)+'</span>':''}<span class="d">${span(p.from,p.to)}</span></li>`).join('');
+  const edu=(L.education||[]).map(e=>esc([e.degree,e.school].filter(Boolean).join(', '))+(e.from||e.to?' ('+esc([e.from,e.to].filter(Boolean).join('–'))+')':'')).join(' · ');
+  const cur=(L.current||[]).map(x=>esc(x.role||'')+' · '+esc(x.org||'')+(x.since?' since '+esc(ym(x.since)):'')).join('<br>');
+  return `<div class="li"><p class="src" style="margin:0 0 6px"><b>LinkedIn</b>${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">open profile ↗</a>`:''}${L.file_id?` · <button type="button" class="lnk" data-cfile="${esc(L.file_id)}">PDF ↓</button>`:''}${L.location?' · '+esc(L.location):''}</p>
+   ${L.headline?`<p class="hl">${esc(L.headline)}</p>`:''}
+   ${L.summary_pt?`<p style="margin:0 0 6px;font-size:14px">${esc(L.summary_pt)}</p>`:''}
+   ${car?`<ul class="tl">${car}</ul>`:''}
+   ${edu?`<p class="src" style="margin:6px 0 0"><b>Education:</b> ${edu}</p>`:''}
+   ${(L.languages||[]).length?`<p class="src" style="margin:2px 0 0"><b>Languages:</b> ${esc(L.languages.join(', '))}</p>`:''}
+   ${(L.skills||[]).length?`<p class="src" style="margin:2px 0 0"><b>Skills:</b> ${esc(L.skills.join(', '))}</p>`:''}
+   ${L.at?`<p class="src" style="margin:4px 0 0">From the LinkedIn PDF saved ${esc(fmt(L.at))}</p>`:''}</div>`}
+/* "Now": the current role from LinkedIn, else the profile's first bullet (who they are now) */
+const bullets=c=>c.profile?c.profile.text.split('\n').map(l=>l.replace(/^[•\-*]\s*/,'').trim()).filter(Boolean):[];
+function nowLine(c){const L=c.linkedin,ym=x=>{const p=String(x).split('-');return p.length===2?p[1]+'/'+p[0]:p[0]};
+  if(L&&(L.current||[]).length)return {text:L.current.map(x=>[x.role,x.org].filter(Boolean).join(' · ')+(x.since?' since '+ym(x.since):'')).join('; '),fromProfile:false};
+  return null}
+/* Career holds career only: LinkedIn, else the roles on record (Tiago, 10/12/2026: no facts or notes in it) */
+function rolesCareer(c){const rs=(c.roles||[]).filter(r=>r.org);if(!rs.length||(rs.length===1&&!roleSpan(rs[0])))return '';
+  return `<ul class="tl">${rs.map(r=>`<li class="${r.until?'':'now'}"><b>${esc(r.role||'')}</b>${r.role?' · ':''}${esc(r.org)}${r.kind&&r.kind!=='main'?' <span class="tag">'+esc(r.kind)+'</span>':''}<span class="d">${esc(roleSpan(r))}</span></li>`).join('')}</ul>`}
+/* one row per detail: the default star (emails, phones) and remove; LinkedIn roles change only with the profile */
+function detRows(title,kind,items,pref,canPrefer){if(!items.length)return '';
+  return `<div class="det"><span class="src">${title}</span>${items.map(x=>{const o=typeof x==='object'?x:{id:x,label:esc(x)};const v=kind==='domain'?String(o.id).replace(/^@/,''):String(o.id);
+    const isDef=canPrefer&&(pref?pref===v:items[0]===x);
+    return `<div class="dr"><span>${o.label}</span>${canPrefer?(isDef?'<span class="tag m">default</span>':`<button type="button" class="btn sm" data-prefer="${kind}|${esc(v)}">Make default</button>`):''}${o.locked?'<span class="src">from LinkedIn</span>':`<button type="button" class="btn sm xb" data-remove="${kind}|${esc(v)}" title="Remove" aria-label="Remove ${esc(v)}">✕</button>`}</div>`}).join('')}</div>`}
+function card(k){
+  mode=null;const c=D&&D.contacts.find(x=>x.key===k);sel=c?c.key:null;
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.k===sel));
+  if(!c){$('card').innerHTML='<p class="empty">Pick a contact.</p>';$('main').classList.remove('open');return}
+  $('main').classList.add('open');
+  const st=state(c),t=today();
+  const dueTxt=c.due?(st==='late'?`${days(c.due,t)} days late`:`in ${days(t,c.due)} days`):'';
+  const pend=c.meetings.filter(m=>m.status==='pending').sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];
+  const now=nowLine(c),prof=bullets(c),career=c.linkedin?linkedin(c):rolesCareer(c);
+  /* upcoming meetings (planned entries and the professional calendar) sit on top, with talking points */
+  const upIds=new Set(c.upcoming.map(u=>u.interaction).filter(Boolean));
+  const upc=u=>{const m=u.interaction&&c.meetings.find(x=>x.id===u.interaction);const title=m?shown(m):u.title;
+    return `<span class="tag m p">${esc(u.kind)} · ${m?'planned':'in calendar'}</span><b>${esc([u.time,u.location].filter(Boolean).join(' · '))}</b>${title?`<br><span>${esc(title)}</span>`:''}${u.event&&u.event!==title?`<br><span class="src">calendar: ${esc(u.event)}</span>`:''}
+     ${(u.points||[]).length?`<div class="tp"><b>Talking points${u.points_manual?' <small>· yours</small>':''}</b><ul class="bul">${u.points.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<br><span class="src">talking points on the way…</span>'}`};
+  const upBtns=u=>{const m=u.interaction&&c.meetings.find(x=>x.id===u.interaction);
+    if(!m)return `<span class="acts"><button type="button" class="btn sm" data-plan="${esc(u.date)}|${esc(u.kind)}|${esc(u.event||'')}">Add as planned</button><button type="button" class="btn sm" data-pts="${esc(u.date)}">Edit points</button></span>`;
+    return `<span class="acts">${m===pend?'<button type="button" class="btn sm" data-yes>Happened</button><button type="button" class="btn sm" data-no>Fell through</button>':''}<button type="button" class="btn sm" data-edit="${esc(m.id)}">Edit</button></span>`};
+  /* roles: only those that add something to the company line (another org, a board seat, known dates) */
+  const extraRoles=c.roles.filter(r=>r.source!=='linkedin').filter(r=>r.kind!=='main'||roleSpan(r)||r.role||r.org!==c.company).filter(r=>!(now&&fold(now.text).includes(fold(r.org))));
+  const open=c.actions.filter(a=>!['done','dropped'].includes(a.status));
+  const act=a=>li(a.due,`${esc(a.title)} <span class="tag ${a.status==='open'?'m':'p'}">${esc(a.status)}</span>${a.todoist&&/^[\w-]+$/.test(a.todoist)?` <a href="https://app.todoist.com/app/task/${esc(a.todoist)}">Todoist</a>`:''}<br><span class="src">hub ${esc(a.id)}${a.project?' · '+esc(a.project):''}${a.reason?' · '+esc(a.reason):''}</span>`);
+  const voidBtn=m=>`<span class="acts">${hasMore(m)?`<button type="button" class="btn sm" data-open="i${esc(m.id)}">Open</button>`:''}<button type="button" class="btn sm" data-edit="${esc(m.id)}">Edit</button>${m.status==='cancelled'?'':`<button type="button" class="btn sm" data-void="${esc(m.id)}">Void</button>`}</span>`;
+  const size=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+  /* the card shows a 2-3 line brief; the whole entry (summary, transcript, email thread) opens in a pop-up */
+  const inter=(m,tag,extra='')=>{const t=shown(m),more=hasMore(m);
+    return `<span class="${m.status==='cancelled'?'x':''}">${tag}<span class="sum${more?' more':''}${!m.brief&&t.length>240?' clamp':''}"${more?` data-open="i${esc(m.id)}" title="Open the full entry"`:''}>${esc(t)}</span></span>${m.next?`<br><span class="nx"><b>Next:</b> ${esc(m.next)}</span>`:''}<br><span class="src">${esc(m.source)}${extra}${(m.files||[]).length?' · 📎 '+m.files.length:''}${(m.from_email||[]).length?' · also in email':''}</span>`};
+  /* the emails and messages that led to a meeting (crm.db parent_id, set by Network CRM), folded inside it */
+  const folded=m=>(m.folded||[]).length?`<details class="fold"><summary>${m.folded.length} related ${m.folded.length===1?'message':'messages'} (${[...new Set(m.folded.map(i=>/^whatsapp/.test(i.source||'')?'WhatsApp':/mail|pst/.test((i.source||'')+i.kind)?'email':i.kind))].join(', ')})</summary><ul class="items">${m.folded.map(i=>li(i.date,inter(i,`<span class="tag">${esc(i.kind)}</span>`),voidBtn(i))).join('')}</ul></details>`:'';
+  /* struck through only when a meeting was set and did not happen (Tiago, 10/12/2026) */
+  const hist=h=>`<span class="tag ${MK.has(h.kind)?'m':''}">${esc(h.kind)} · from email</span><span class="sum${/cancelad|desmarcad|não aconteceu|fell through/i.test(h.text)?' x':''}${h.subject?' more':''}"${h.subject?` data-open="n${esc(h.note)}" title="Open the email"`:''}>${esc(h.text)}</span><br><span class="src">mail scan${h.subject?' · '+esc(h.subject):''}</span>`;
+  $('card').innerHTML=`<button type="button" class="btn back" id="back">← All contacts</button>
+  <h2>${esc(c.name)}</h2>
+  <p class="meta">${esc([c.role,c.company,c.group].filter(Boolean).join(' · '))}${c.status!=='active'?' · '+esc(c.status):''}${[...c.emails.slice(0,1).map(e=>`<a href="mailto:${esc(e)}">${esc(e)}</a>`),...c.phones.slice(0,1).map(p=>`<a href="tel:${esc(p.replace(/\s/g,''))}">${esc(p)}</a>`)].map(x=>' · '+x).join('')}</p>
+  ${now?`<p class="now"><b>Now:</b> ${esc(now.text)}</p>`:''}
+  ${c.birthday?(b=>{const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const when=b.in_days===0?'today':b.in_days===1?'tomorrow':`in ${b.in_days} days`;
+    return `<p class="now bday${b.in_days<=14?' near':''}"><b>Birthday:</b> ${b.day} ${MN[b.month-1]}${b.year?` (${b.year})`:''}${b.in_days<=14?` · <span>${when}${b.turns?', turns '+b.turns:''}</span>`:''}</p>`})(c.birthday):''}
+  <section class="who">
+   ${extraRoles.length?`<p class="src" style="margin:0 0 4px">${extraRoles.map(r=>esc(r.org)+(r.role?' — '+esc(r.role):'')+(r.kind!=='main'?' ('+esc(r.kind)+')':'')+(roleSpan(r)?' · '+esc(roleSpan(r)):'')).join(' · ')}</p>`:''}
+   <details id="edd"${openEdit===c.key?' open':''}><summary>Edit details</summary><div class="form">${groupList()}
+    <div class="f"><label>Type<input id="eg" list="groups" value="${esc(c.group||'')}"></label><label>Every (months)<input id="ef" type="number" min="1" step="1" value="${esc(c.frequency??'')}"></label>
+    <label>Status<select id="es">${opts(['active','paused','archived'],c.status)}</select></label></div>
+    <div class="f"><button type="button" class="btn go" id="ego">Save type, frequency, status</button></div>
+    ${detRows('Emails','email',c.emails,c.preferred.email,true)}
+    <div class="f"><input id="ee" placeholder="Add an email, or @domain for any address there" aria-label="Add email"><button type="button" class="btn" id="eego">Add</button></div>
+    ${detRows('Phones','phone',c.phones,c.preferred.phone,true)}
+    <div class="f"><input id="ep" type="tel" placeholder="Add a phone" aria-label="Add phone"><button type="button" class="btn" id="epgo">Add</button></div>
+    ${detRows('Any address at','domain',c.domains.map(d=>'@'+d),null,false)}
+    ${detRows('LinkedIn','linkedin',c.linkedin_urls||[],null,false)}
+    ${detRows('Other names','alias',c.aliases,null,false)}
+    <div class="f"><input id="ea" placeholder="Add another name" aria-label="Add another name"><button type="button" class="btn" id="eago">Add</button></div>
+    ${detRows('Roles','role',c.roles.map(r=>({id:r.id,label:esc(r.org)+(r.role?' — '+esc(r.role):'')+(r.kind!=='main'?' ('+esc(r.kind)+')':'')+(roleSpan(r)?' · '+esc(roleSpan(r)):''),locked:r.source==='linkedin'})),null,false)}
+    <div class="f"><label>New company<input id="ec" value=""></label><label>Role<input id="er" value=""></label><button type="button" class="btn" id="ecgo">Change company</button></div>
+    <p class="src" style="margin:0">A company change closes the current main role. A removed email, phone or address is never added back by a scan; adding it here does.</p>
+   </div></details></section>
+  <div class="kpis"><div class="kpi"><span>Last met</span><b>${esc(fmt(c.last))}</b></div>
+   <div class="kpi ${st}"><span>Due${dueTxt?' · '+esc(dueTxt):''}</span><b>${esc(fmt(c.due))}</b></div>
+   <div class="kpi"><span>Frequency</span><b>${c.frequency?'every '+esc(c.frequency)+' months':'not tracked'}</b></div></div>
+  ${career?`<section class="car"><details><summary>Career${c.linkedin?' · LinkedIn':''}</summary>${career}</details></section>`:''}
+
+  ${(c.suggestions||[]).length?`<section class="sugs"><h3>Suggested actions <small>${c.suggestions.length}</small></h3><ul class="items">${c.suggestions.map(sg=>li(sg.interaction_date,`<b>${esc(sg.title)}</b>${sg.description?`<br>${esc(sg.description)}`:''}<br><span class="src">from the ${esc(sg.interaction_kind||'interaction')} of ${esc(fmt(sg.interaction_date))}${sg.due?' · suggested due '+esc(fmt(sg.due)):''}</span>`,`<span class="acts"><button type="button" class="btn sm go" data-sacc="${esc(sg.id)}">Accept…</button><button type="button" class="btn sm" data-sdis="${esc(sg.id)}">Dismiss</button></span>`)).join('')}</ul></section>`:''}
+  <section><h3>Next actions <small>${open.length}</small><button type="button" class="btn sm" id="propbtn">+ Propose follow-up</button></h3>${nextList(open.sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')),act)}</section>
+  <section><h3>Interactions <small>${c.meetings.length+c.email_history.length+c.history.length+c.upcoming.filter(u=>!u.interaction).length}</small><button type="button" class="btn sm" id="logbtn">+ Log contact</button></h3>${interList([
+    ...c.upcoming.map(u=>({d:u.date,up:1,h:upc(u),b:upBtns(u)})),
+    ...c.meetings.filter(m=>!upIds.has(m.id)).map(m=>({d:m.date,h:inter(m,`<span class="tag ${MK.has(m.kind)?'m':''} ${m.status==='pending'?'p':''}">${esc(m.kind)}${m.status!=='done'?' · '+esc(m.status):''}</span>`,m.kind==='business'?' · does not count as a catch-up':''),b:voidBtn(m)+folded(m)})),
+    ...c.email_history.map(e=>({d:e.date,h:inter(e,`<span class="tag">${esc(e.kind)}</span>`),b:voidBtn(e)})),
+    ...c.history.map(h=>({d:h.date,h:hist(h),b:h.subject?`<span class="acts"><button type="button" class="btn sm" data-open="n${esc(h.note)}">Open</button></span>`:''}))
+   ].sort((a,b)=>(b.up||0)-(a.up||0)||(a.up?(a.d||'').localeCompare(b.d||''):(b.d||'').localeCompare(a.d||''))),x=>li(x.d,x.h,x.b).replace('<li>',x.up?'<li class="up">':'<li>'),'No interactions on record.')}</section>
+  <section class="car"><details><summary>Notes${prof.length?' · summary':''} · ${c.notes.length+c.email_notes.length} on record${c.profile&&c.profile.stale?' <small>· summary updating…</small>':''}</summary>
+   ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src" style="margin:4px 0 8px">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
+   <div class="f"><textarea id="nt" placeholder="New note (it feeds the summary)" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn go" id="ngo">Add note</button></div>
+   <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`),'No notes.')}</details></details></section>`;
+  bindCard(c,pend);$('card').scrollTop=0;
+}
+function bindCard(c,pend){
+  const k=c.key,v=id=>$(id).value.trim();
+  $('back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);card(null)};
+  $('logbtn').onclick=()=>{modal(`${c.name} · log contact`,`<div class="form" style="margin:10px 0 0">
+   <div class="f"><select id="lk" aria-label="Kind">${opts(KINDS,'lunch')}</select><input id="ld" type="date" value="${today()}" aria-label="Date">
+   <select id="ls" aria-label="Status"><option value="log">happened</option><option value="plan">is planned</option></select></div>
+   <div class="f"><textarea id="ln" placeholder="Brief summary: what was discussed" aria-label="Summary"></textarea></div>
+   <div class="f"><input id="lx" placeholder="Next steps" aria-label="Next steps"><button type="button" class="btn go" id="lgo">Save</button></div>
+   <p class="src" style="margin:0">Breakfast, lunch, coffee, dinner, call, meeting and visit move Last met; business meetings and emails do not. Attach the detail (transcript, write-up, thread) with Edit on the entry.</p></div>`);
+    $('ln').focus();$('lgo').onclick=async()=>{if(!v('ld'))return toast('Pick a date.',true);const a=[v('ls'),v('ln')?'--notes='+v('ln'):null,v('lx')?'--next='+v('lx'):null,'--',k,v('lk'),v('ld')].filter(x=>x!==null);if(await write(a))closeModal()}};
+  $('card').querySelectorAll('[data-sdis]').forEach(b=>b.onclick=()=>write(['suggest','--dismiss='+b.dataset.sdis],'Dismissed; it will not come back.'));
+  $('card').querySelectorAll('[data-sacc]').forEach(b=>b.onclick=()=>{const sg=c.suggestions.find(x=>String(x.id)===b.dataset.sacc);if(!sg)return;const t=today();
+    modal(`${c.name} · accept suggested action`,`<div class="form" style="margin:10px 0 0">
+    <div class="f"><label>Title<input id="st" value="${esc(sg.title)}"></label></div>
+    <div class="f"><label>Due<input id="sd" type="date" value="${esc(sg.due&&sg.due>=t?sg.due:'')}"></label><label>Project<select id="sp">${opts(PROJECTS,'network')}</select></label></div>
+    ${sg.description?`<p class="src" style="margin:0 0 8px">${esc(sg.description)}</p>`:''}
+    <div class="f"><button type="button" class="btn go" id="sgo">Send to Action Hub</button></div>
+    <p class="src" style="margin:0">Goes to the Action Hub inbox as a proposal; it files it in Todoist on its next run.</p></div>`);
+    $('st').focus();$('sgo').onclick=async()=>{const a=['suggest','--accept='+sg.id];const ti=$('st').value.trim();if(!ti)return toast('Give the action a title.',true);
+      if(ti!==sg.title)a.push('--title='+ti);if($('sd').value)a.push('--due='+$('sd').value);if($('sp').value!=='network')a.push('--project='+$('sp').value);
+      if(await write(a,'Sent to the Action Hub inbox.'))closeModal()}});
+  $('propbtn').onclick=()=>{const t=today();modal(`${c.name} · propose a follow-up`,`<div class="form" style="margin:10px 0 0">
+    <div class="f"><label>Title<input id="at" value="reach out: ${esc(c.name)}${c.company?' ('+esc(c.company)+')':''}"></label></div>
+    <div class="f"><label>Due<input id="ad" type="date" value="${esc(c.due&&c.due>t?c.due:t)}"></label><label>Project<select id="ap">${opts(PROJECTS,'network')}</select></label></div>
+    <div class="f"><textarea id="ax" placeholder="What is expected, context" aria-label="Description"></textarea></div>
+    <div class="f"><button type="button" class="btn go" id="ago">Send proposal</button></div>
+    <p class="src" style="margin:0">Goes to the Action Hub inbox; it files it in Todoist on its next run, after your go.</p></div>`);
+    $('at').focus();$('ago').onclick=async()=>{if(await propose(c))closeModal()}};
+  const yes=$('card').querySelector('[data-yes]'),no=$('card').querySelector('[data-no]');
+  if(yes)yes.onclick=()=>write(['confirm','--',k]);if(no)no.onclick=()=>write(['cancel','--',k]);
+  $('card').querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{const [d,kd,ev]=b.dataset.plan.split('|');write(['plan',...(ev?['--notes='+ev]:[]),'--',k,kd,d],'Added as planned.')});
+  $('card').querySelectorAll('[data-prefer]').forEach(b=>b.onclick=()=>{const [kd,v]=b.dataset.prefer.split(/\|(.*)/s);write(['prefer','--',k,kd,v],'Default '+kd+' set.')});
+  $('card').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const [kd,v]=b.dataset.remove.split(/\|(.*)/s);
+    if(!confirm(`Remove ${kd==='role'?'this role':v} from ${c.name}?`))return;write(['remove','--',k,kd,v],'Removed.')});
+  $('edd').ontoggle=()=>{openEdit=$('edd').open?k:null};
+  $('ego').onclick=()=>{const a=['set'];if(v('eg')!==(c.group||''))a.push('--group='+v('eg'));if(v('ef')&&Number(v('ef'))!==c.frequency)a.push('--freq='+v('ef'));if(v('es')!==c.status)a.push('--status='+v('es'));
+    if(a.length===1)return toast('Nothing changed.');write([...a,'--',k])};
+  $('ecgo').onclick=()=>{if(!v('ec'))return toast('Type the new company.',true);write(['company',...(v('er')?['--role='+v('er')]:[]),'--',k,v('ec')])};
+  $('eego').onclick=()=>{if(!v('ee'))return;write(['email','--',k,v('ee')])};
+  $('eago').onclick=()=>{if(!v('ea'))return;write(['alias','--',k,v('ea')])};
+  $('epgo').onclick=()=>{if(!v('ep'))return;write(['phone','--',k,v('ep')],'Phone added.')};
+  $('ngo').onclick=()=>{if(!v('nt'))return toast('Write the note first.',true);write(['note','--',k,v('nt')],'Note added.')};
+  const all=allInter(c);
+  $('card').querySelectorAll('[data-cfile]').forEach(b=>b.onclick=async()=>{try{download(await fileBlob(b.dataset.cfile,'contact-file'),'LinkedIn '+c.name+'.pdf')}catch(e){toast('Could not download the PDF: '+e.message,true)}});
+  $('card').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openEntry(c,b.dataset.open));
+  $('card').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    const li=b.closest('li');if(li.querySelector('.ed'))return;const m=all.find(x=>String(x.id)===b.dataset.edit);
+    const f=document.createElement('div');f.className='form ed';f.style.gridColumn='1/-1';
+    f.innerHTML=`<div class="f"><label>Kind<select class="ek">${opts(KINDS.includes(m.kind)?KINDS:[m.kind,...KINDS],m.kind)}</select></label></div>
+     <label class="src">Brief summary: what was discussed<textarea class="es">${esc(m.summary)}</textarea></label>
+     <label class="src">Next steps<textarea class="en" style="min-height:48px">${esc(m.next||'')}</textarea></label>
+     ${upOf(c,m)?ptsField(upOf(c,m)):''}
+     <div class="f"><label>Attach the detail (transcript, write-up, thread)<input type="file" class="ef" style="height:auto;padding:8px"></label></div>
+     <div class="f"><button type="button" class="btn go">Save</button><button type="button" class="btn">Cancel</button></div>`;
+    li.appendChild(f);const [save,cancel]=f.lastElementChild.querySelectorAll('button');f.querySelector('.es').focus();
+    if(upOf(c,m))bindPtsReset(f,upOf(c,m),['--interaction='+m.id]);
+    cancel.onclick=()=>f.remove();
+    save.onclick=async()=>{
+      const sm=f.querySelector('.es').value.trim(),nx=f.querySelector('.en').value.trim(),file=f.querySelector('.ef').files[0],kd=f.querySelector('.ek').value;
+      const changed=sm!==m.summary||nx!==(m.next||'')||kd!==m.kind,u=upOf(c,m),pts=u&&ptsArgs(f,u,['--interaction='+m.id]);
+      if(!changed&&!file&&!pts)return toast('Nothing changed.');
+      if(pts&&!changed&&!file)return write(pts,'Talking points saved.');
+      if(pts){const r=await api('/api/crm',{args:pts});if(!r.ok)return toast(r.message||'The CRM refused the points.',true)}
+      if(file){if(file.size>20*1048576)return toast('The file is larger than 20 MB.',true);
+        save.disabled=true;const content=await b64(file);
+        const r=await api('/api/attach',{interaction:m.id,name:file.name,content});save.disabled=false;
+        if(!r.ok)return toast(r.message,true)}
+      if(changed)await write(['summary','--summary='+sm,'--next='+nx,...(kd!==m.kind?['--kind='+kd]:[]),'--',String(m.id)],file?'Saved, with the file attached.':'Saved.');
+      else{toast('File attached.');await refresh()}
+    };
+  });
+  $('card').querySelectorAll('[data-pts]').forEach(b=>b.onclick=()=>{
+    const li=b.closest('li');if(li.querySelector('.ed'))return;const u=c.upcoming.find(x=>x.date===b.dataset.pts);if(!u)return;
+    const f=document.createElement('div');f.className='form ed';f.style.gridColumn='1/-1';
+    f.innerHTML=ptsField(u)+'<div class="f"><button type="button" class="btn go">Save</button><button type="button" class="btn">Cancel</button></div>';
+    li.appendChild(f);const [save,cancel]=f.lastElementChild.querySelectorAll('button');f.querySelector('.ept').focus();cancel.onclick=()=>f.remove();
+    save.onclick=()=>{const a=ptsArgs(f,u,['--contact='+k,'--date='+u.date]);if(!a)return toast('Nothing changed.');write(a,'Talking points saved.')};
+    bindPtsReset(f,u,['--contact='+k,'--date='+u.date]);
+  });
+  $('card').querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{
+    const li=b.closest('li');if(li.querySelector('.vr'))return;
+    const f=document.createElement('div');f.className='f vr';f.style.gridColumn='1/-1';
+    f.innerHTML='<input placeholder="Why void it (e.g. duplicate)" aria-label="Reason"><button type="button" class="btn">Void entry</button>';
+    li.appendChild(f);const inp=f.querySelector('input');inp.focus();
+    f.querySelector('button').onclick=()=>{if(!inp.value.trim())return toast('Give a reason.',true);write(['void','--',b.dataset.void,inp.value.trim()],'Entry voided; it stays on record as cancelled.')};
+  });
+}
+function b64(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(file)})}
+/* the pop-up: the whole entry — full summary, next steps, what the mail scan found, attached files (text inline),
+   and for an email the thread itself, read from Gmail on demand (read-only, nothing stored) */
+const urls=[];
+async function fileBlob(id,kind='file'){if(REMOTE)throw new Error('files open on the Mac');let r=await fetch('/api/'+kind+'/'+id,{headers:{'X-CRM-Token':TOKEN},cache:'no-store'});
+  if(r.status===403&&await newToken())r=await fetch('/api/'+kind+'/'+id,{headers:{'X-CRM-Token':TOKEN},cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()}
+function download(blob,name){const u=URL.createObjectURL(blob);urls.push(u);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function modal(title,html){$('viewer').classList.add('sm');$('vname').textContent=title;$('vbody').innerHTML=html;$('viewer').hidden=false;$('vbody').scrollTop=0}
+function closeModal(){$('vx').click()}
+async function openEntry(c,ref){
+  const isNote=ref[0]==='n',id=Number(ref.slice(1));
+  const m=isNote?c.history.find(h=>h.note===id):allInter(c).find(x=>x.id===id);if(!m)return;
+  const date=isNote?m.date:m.date,kind=m.kind+(isNote?' · from email':'');
+  $('viewer').classList.remove('sm');$('vname').textContent=`${c.name} · ${kind} · ${fmt(date)}`;
+  const size=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+  const text=isNote?m.text:m.summary;
+  let h=!text||PLACEHOLDER.test(text)?'':`<h4>Summary</h4><p>${esc(text)}</p>`;
+  if(m.next)h+=`<h4>Next steps</h4><p>${esc(m.next)}</p>`;
+  (m.from_email||[]).forEach(x=>h+=`<h4>From email${x.subject?' · '+esc(x.subject):''}</h4><p>${esc(x.text)}</p>`);
+  (m.files||[]).forEach(f=>h+=`<h4>📎 ${esc(f.name)} · ${size(f.size)} <button type="button" class="btn sm" data-dl="${esc(f.id)}">Download</button></h4><div data-body="${esc(f.id)}">${/^text\/|json|xml|markdown/.test(f.mime)?'<p class="src">Loading…</p>':'<p class="src">Not a text file: download it to read it.</p>'}</div>`);
+  const fe=(m.from_email||[]).find(x=>x.subject);
+  const mailRef=m.subject?(isNote?'n':'i')+id:fe?'n'+fe.note:null,mailSubj=m.subject||(fe&&fe.subject);
+  if(mailRef)h+=`<h4>Email · ${esc(mailSubj)}</h4><div id="vmail"><p class="src">Reading the thread from Gmail…</p></div>`;
+  $('vbody').innerHTML=h||'<p class="empty">Nothing more on record.</p>';$('viewer').hidden=false;$('vbody').scrollTop=0;$('vx').focus();
+  $('vbody').querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{const f=m.files.find(x=>String(x.id)===b.dataset.dl);try{download(await fileBlob(f.id),f.name)}catch(e){toast('Could not download the file: '+e.message,true)}});
+  for(const f of (m.files||[])){if(!/^text\/|json|xml|markdown/.test(f.mime))continue;const el=$('vbody').querySelector(`[data-body="${f.id}"]`);
+    try{const t=await (await fileBlob(f.id)).text();if(el)el.innerHTML=`<pre>${esc(t)}</pre>`}catch(e){if(el)el.innerHTML=`<p class="err">Could not read it: ${esc(e.message)}</p>`}}
+  if(mailRef){const r=await api('/api/email/'+mailRef[0]+'/'+mailRef.slice(1));const el=$('vmail');if(!el)return;
+    if(!r.ok)el.innerHTML=`<p class="err">${esc(r.message)}</p>`;
+    else if(!r.data.messages.length)el.innerHTML='<p class="src">Gmail has no thread with that subject around that date.</p>';
+    else el.innerHTML=r.data.messages.map(x=>`<div class="msg"><span class="src">${esc(x.date)} · ${esc(x.from)} → ${esc(x.to)}</span><b>${esc(x.subject)}</b><p>${esc(x.body)}</p></div>`).join('')}
+}
+$('vx').onclick=()=>{$('viewer').hidden=true;$('vbody').innerHTML='';while(urls.length)URL.revokeObjectURL(urls.pop())};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').hidden)$('vx').click()});
+async function propose(c){
+  const title=$('at').value.trim();if(!title)return toast('Give the action a title.',true);
+  const r=await api('/api/propose',{title,due:$('ad').value,project:$('ap').value,description:$('ax').value.trim(),person:c.key});
+  if(!r.ok){toast(r.message,true);return false}
+  toast(r.message+' It is not in Todoist yet.');return true;
+}
+function newContact(){
+  mode='new';sel=null;render();$('main').classList.add('open');
+  $('card').innerHTML=`<button type="button" class="btn back" id="back">← All contacts</button><h2>New contact</h2>${groupList()}
+  <div class="form"><div class="f"><label>Name<input id="nn"></label></div>
+  <div class="f"><label>Type<input id="ng" list="groups"></label><label>Company<input id="nc"></label><label>Role<input id="nr"></label></div>
+  <div class="f"><label>Every (months)<input id="nf" type="number" min="1" step="1" placeholder="24, Friends 12"></label><label>Email<input id="ne" type="email"></label></div>
+  <div class="f"><textarea id="nx" placeholder="Note (optional)" aria-label="Note"></textarea></div>
+  <div class="f"><button type="button" class="btn go" id="ngo2">Add contact</button></div></div>`;
+  $('back').onclick=()=>card(null);
+  $('ngo2').onclick=async()=>{const v=id=>$(id).value.trim();if(!v('nn'))return toast('Give a name.',true);
+    const a=['add'];[['ng','--group='],['nc','--company='],['nr','--role='],['nf','--freq='],['ne','--email='],['nx','--note=']].forEach(([id,f])=>v(id)&&a.push(f+v(id)));
+    const before=new Set(D.contacts.map(c=>c.key));
+    if(await write([...a,'--',v('nn')])){const n=D.contacts.find(c=>!before.has(c.key));if(n)location.hash='c-'+n.key}};
+}
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(D)card(h.startsWith('c-')?h.slice(2):null)}
+
+async function start(){
+  if(REMOTE&&!await REMOTE.ready())return;
+  if(TOKEN.startsWith('__')&&!REMOTE){$('gmsg').textContent='Open this page through the CRM server: python3 -m hub crm serve';return}
+  if(await refresh()){$('gate').hidden=true;$('app').hidden=false;try{const v=JSON.parse(localStorage.getItem('crm-sort2')||'null');if(v&&v.k)SORT=v;render()}catch(e){}route()}
+  else if(REMOTE)$('gmsg').textContent='Could not read the online copy. Try again in a moment.';
+  else $('gmsg').textContent='Could not read crm.db. Is the server still running? Start it with: python3 -m hub crm serve';
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(b)return setSort(b.dataset.sort);const r=e.target.closest('.row');if(r)location.hash='c-'+r.dataset.k});
+window.addEventListener('hashchange',route);
+$('q').addEventListener('input',render);$('grp').addEventListener('change',render);$('prj').addEventListener('change',render);
+$('late').addEventListener('click',()=>{onlyLate=!onlyLate;$('late').classList.toggle('on',onlyLate);$('late').setAttribute('aria-pressed',onlyLate);render()});
+$('refresh').addEventListener('click',()=>refresh().then(ok=>ok&&toast('Up to date with crm.db.')));
+$('add').addEventListener('click',newContact);
+/* changes made elsewhere (the Network CRM session, the CLI) show up when the window comes back, and every 5 minutes */
+const fresh=()=>{if(!D||busy||mode==='new'||Date.now()-lastRead<5000)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#card')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;lastRead=Date.now();refresh()};
+window.addEventListener('focus',fresh);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&fresh());setInterval(fresh,300000);
+start();
+}
+</script>
+</body>
+</html>
