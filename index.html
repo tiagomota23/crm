@@ -164,7 +164,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 <script>window.CRM_CONF={"url": "https://oxkjkqnezflzuetzlcyd.supabase.co", "anon": "sb_publishable_o3h-2P3mBUaQNBiB2Kl_WA_PRqjtMNK", "email": "tiago.mota@gmail.com"};</script>
 <script>
 /* Network CRM on the phone (Tiago, 10/12/2026): built into the GitHub Pages copy by hub/crm_publish.py, never into the
-   local page. Sign-in with a one-time link to the allowed email (Supabase Auth, sign-ups off), then the page reads the
+   local page. Sign-in with Google (Supabase Auth, Google provider; sign-ups off, so only the existing user
+   tiago.mota@gmail.com gets in; 11/12/2026), or as a fallback a one-time link to that email. Then the page reads the
    one snapshot row the Mac uploads (row-level security: only that email). Read-only: buttons that change the CRM, and
    the full-email and file viewers (they need the Mac), are hidden. The session is kept in this browser only. */
 (function(){
@@ -186,7 +187,8 @@ function fromHash(){
   if(h.get('access_token')){
     ses={access:h.get('access_token'),refresh:h.get('refresh_token'),exp:Date.now()+1000*(+h.get('expires_in')||3600)};
     store.set(ses);history.replaceState(null,'',location.pathname+location.search);return true}
-  if(h.get('error_description')){history.replaceState(null,'',location.pathname+location.search);return h.get('error_description')}
+  const q=new URLSearchParams(location.search),err=h.get('error_description')||q.get('error_description');
+  if(err){history.replaceState(null,'',location.pathname);return err}
   return false}
 async function renew(){
   if(!ses||!ses.refresh)return false;
@@ -195,11 +197,18 @@ async function renew(){
     if(!r.ok)return false;const j=await r.json();
     ses={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+1000*(j.expires_in||3600)};store.set(ses);return true}
   catch(e){return false}}
+function google(){
+  const back=location.origin+location.pathname;
+  location.href=C.url+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(back)+
+    '&prompt=select_account&login_hint='+encodeURIComponent(C.email)}
 function gate(msg){
   $('app').hidden=true;const g=$('gate');g.hidden=false;
-  g.innerHTML=`<img src="crm-icon-180.png" alt="" width="56" height="56" style="border-radius:13px;display:block;margin-bottom:14px"><h1>Network CRM</h1><p>${escH(msg||'Sign in with a link sent to your email.')}</p>
-    <form id="lf"><input type="email" id="le" autocomplete="email" required aria-label="Email">
-    <button class="btn go" type="submit">Send login link</button></form><p id="lm" class="src"></p>`;
+  g.innerHTML=`<img src="crm-icon-180.png" alt="" width="56" height="56" style="border-radius:13px;display:block;margin-bottom:14px"><h1>Network CRM</h1><p>${escH(msg||'Sign in with your Google account.')}</p>
+    <form id="gf"><button class="btn go" type="button" id="gbtn">Sign in with Google</button></form>
+    <details style="margin-top:18px"><summary class="src">Or get a login link by email</summary>
+    <form id="lf" style="margin-top:8px"><input type="email" id="le" autocomplete="email" required aria-label="Email">
+    <button class="btn" type="submit">Send login link</button></form></details><p id="lm" class="src"></p>`;
+  $('gbtn').onclick=()=>{$('lm').textContent='Opening Google…';google()};
   $('le').value=C.email;
   $('lf').onsubmit=async e=>{e.preventDefault();const m=$('lm');m.textContent='Sending…';
     try{const r=await fetch(C.url+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',
@@ -215,7 +224,7 @@ function stamp(at){
   $('signout').onclick=signOut}
 async function ready(){
   const h=fromHash();
-  if(typeof h==='string'){gate('The link did not work: '+h);return false}
+  if(typeof h==='string'){gate(/sign.?ups? not allowed|signup/i.test(h)?'That Google account is not allowed here.':'Sign-in did not work: '+h);return false}
   if(!ses){gate();return false}
   if(Date.now()>ses.exp-60000&&!await renew()){store.clear();ses=null;gate('Your session ended. Sign in again.');return false}
   return true}
@@ -480,7 +489,7 @@ function card(k){
   <section class="car"><details><summary>Notes${prof.length?' · summary':''} · ${c.notes.length+c.email_notes.length} on record${c.profile&&c.profile.stale?' <small>· summary updating…</small>':''}</summary>
    ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src" style="margin:4px 0 8px">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
    <div class="f"><textarea id="nt" placeholder="New note (it feeds the summary)" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn go" id="ngo">Add note</button></div>
-   <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`),'No notes.')}</details></details></section>`;
+   <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`,`<span class="acts"><button type="button" class="btn sm" data-nedit="${esc(n.id)}">Edit</button><button type="button" class="btn sm" data-nrm="${esc(n.id)}">Remove</button></span>`),'No notes.')}</details></details></section>`;
   bindCard(c,pend);$('card').scrollTop=0;
 }
 function bindCard(c,pend){
@@ -525,6 +534,21 @@ function bindCard(c,pend){
   $('eago').onclick=()=>{if(!v('ea'))return;write(['alias','--',k,v('ea')])};
   $('epgo').onclick=()=>{if(!v('ep'))return;write(['phone','--',k,v('ep')],'Phone added.')};
   $('ngo').onclick=()=>{if(!v('nt'))return toast('Write the note first.',true);write(['note','--',k,v('nt')],'Note added.')};
+  /* a note is corrected or taken away, never rewritten in place: the CRM keeps the old text on record (11/12/2026) */
+  const notes=[...c.notes,...c.email_notes];
+  $('card').querySelectorAll('[data-nrm]').forEach(b=>b.onclick=()=>{
+    if(!confirm(`Remove this note from ${c.name}? It stays on record but is no longer shown or used.`))return;
+    write(['note','--remove='+b.dataset.nrm,'--',k],'Note removed.')});
+  $('card').querySelectorAll('[data-nedit]').forEach(b=>b.onclick=()=>{
+    const li=b.closest('li');if(li.querySelector('.ed'))return;const n=notes.find(x=>String(x.id)===b.dataset.nedit);if(!n)return;
+    const f=document.createElement('div');f.className='form ed';f.style.gridColumn='1/-1';
+    f.innerHTML=`<label class="src">Note<textarea class="es">${esc(n.text)}</textarea></label>
+     <div class="f"><button type="button" class="btn go">Save</button><button type="button" class="btn">Cancel</button></div>`;
+    li.appendChild(f);const [save,cancel]=f.lastElementChild.querySelectorAll('button');f.querySelector('.es').focus();
+    cancel.onclick=()=>f.remove();
+    save.onclick=()=>{const t=f.querySelector('.es').value.trim();if(!t)return toast('The note is empty: use Remove to take it away.',true);
+      if(t===n.text)return toast('Nothing changed.');write(['note','--edit='+n.id,'--',k,t],'Note corrected.')};
+  });
   const all=allInter(c);
   $('card').querySelectorAll('[data-cfile]').forEach(b=>b.onclick=async()=>{try{download(await fileBlob(b.dataset.cfile,'contact-file'),'LinkedIn '+c.name+'.pdf')}catch(e){toast('Could not download the PDF: '+e.message,true)}});
   $('card').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openEntry(c,b.dataset.open));
