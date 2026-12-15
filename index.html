@@ -383,8 +383,8 @@ const RECENT=3;
 const interList=(arr,f,empty)=>{if(!arr.length)return `<p class="empty">${empty}</p>`;
   const up=arr.filter(x=>x.up),past=arr.filter(x=>!x.up),shown=[...up,...past.slice(0,RECENT)],old=past.slice(RECENT);
   return `<ul class="items">${shown.map(f).join('')}</ul>`+(old.length?`<details class="older"><summary>Older interactions (${old.length})</summary><ul class="items">${old.map(f).join('')}</ul></details>`:'')};
-/* Next actions: only the next one; the rest fold under "N more" (Tiago, 10/12/2026) */
-const nextList=(arr,f)=>!arr.length?'<p class="empty">No open actions.</p>':`<ul class="items">${f(arr[0])}</ul>`+(arr.length>1?`<details class="older"><summary>${arr.length-1} more</summary><ul class="items">${arr.slice(1).map(f).join('')}</ul></details>`:'');
+/* Next actions: every action on the earliest due date; later ones fold under "N more" (Tiago, 10/12 + 15/12/2026) */
+const nextList=(arr,f)=>{if(!arr.length)return '<p class="empty">No open actions.</p>';const day=a=>(a.due||'').slice(0,10),d=day(arr[0]),k=arr.findIndex(a=>day(a)!==d),n=!d?1:k<0?arr.length:k;return `<ul class="items">${arr.slice(0,n).map(f).join('')}</ul>`+(arr.length>n?`<details class="older"><summary>${arr.length-n} more</summary><ul class="items">${arr.slice(n).map(f).join('')}</ul></details>`:'')};
 const list=(arr,f,empty)=>arr.length?`<ul class="items">${arr.map(f).join('')}</ul>`:`<p class="empty">${empty}</p>`;
 const opts=(arr,v)=>arr.map(o=>{const [val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}"${val===v?' selected':''}>${esc(lab)}</option>`}).join('');
 const groupList=()=>`<datalist id="groups">${[...new Set(D.contacts.map(c=>c.group).filter(Boolean))].sort().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`;
