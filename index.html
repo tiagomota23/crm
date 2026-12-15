@@ -255,6 +255,9 @@ const KINDS=['breakfast','lunch','coffee','dinner','call','meeting','visit','bus
 const PNAMES=Object.fromEntries([['network','Network'],['network/ronda-pos-ttw/head-hunters','Ronda pós-TTW · Head hunters'],['network/ronda-pos-ttw/top-level','Ronda pós-TTW · Top level'],['network/ronda-pos-ttw/entrepreneurs','Ronda pós-TTW · Entrepreneurs'],['network/ronda-pos-ttw/payments','Ronda pós-TTW · Payments'],['network/ronda-pos-ttw/porto','Ronda pós-TTW · Porto'],['network/ronda-pos-ttw','Ronda pós-TTW (no sub-project)']]);
 let PROJECTS=Object.entries(PNAMES);
 let openEdit=null,lastRead=0,D=null,sel=null,onlyLate=false,onlySug=false,busy=false,mode=null,SORT={k:'due',dir:1};
+/* each view keeps its own sort: All projects opens on Last met, most recent first; a project or Meetings on Due (Tiago, 15/12/2026) */
+let SORTS={all:{k:'last',dir:-1},one:SORT},sView='one';
+function syncSort(){const v=D&&$('prj').value===''?'all':'one';if(v!==sView){SORTS[sView]=SORT;sView=v;SORT=SORTS[v]}}
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const pd=s=>{const [y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
@@ -335,7 +338,7 @@ function rows(){
     return dir*x.localeCompare(y,'pt')||(k==='group'?nm(a,b):0)||nm(a,b)});
 }
 const COLS=[['name','Name',''],['group','Type','ty'],['last','Last met','last r'],['due','Due','r']];
-function setSort(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:k==='last'?-1:1};try{localStorage.setItem('crm-sort2',JSON.stringify(SORT))}catch(e){}render()}
+function setSort(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:k==='last'?-1:1};SORTS[sView]=SORT;try{localStorage.setItem('crm-sort3',JSON.stringify(SORTS))}catch(e){}render()}
 function heading(c){if(SORT.k==='name'){const l=fold(surname(c)).replace(/^[^a-z]+/,'').charAt(0).toUpperCase();return l||'#'}
   if(SORT.k==='group')return c.group||'No type';return null}
 function meetRows(r){
@@ -350,6 +353,7 @@ function meetRows(r){
   $('list').innerHTML=h;
 }
 function render(){
+  syncSort();
   const r=rows();let lastH;
   if(meetMode())return meetRows(r);
   const hd=COLS.map(([k,lab,cls])=>{if(k==='due'&&!lunchMode())lab='Next';const on=SORT.k===k,ar=on?(SORT.dir>0?'↑':'↓'):'↕';
@@ -653,7 +657,7 @@ function route(){const h=decodeURIComponent(location.hash.slice(1));if(D)card(h.
 async function start(){
   if(REMOTE&&!await REMOTE.ready())return;
   if(TOKEN.startsWith('__')&&!REMOTE){$('gmsg').textContent='Open this page through the CRM server: python3 -m hub crm serve';return}
-  if(await refresh()){$('gate').hidden=true;$('app').hidden=false;try{const v=JSON.parse(localStorage.getItem('crm-sort2')||'null');if(v&&v.k)SORT=v;render()}catch(e){}route()}
+  if(await refresh()){$('gate').hidden=true;$('app').hidden=false;try{const v=JSON.parse(localStorage.getItem('crm-sort3')||'null');if(v&&v.all&&v.one){SORTS=v;SORT=SORTS[sView]}render()}catch(e){}route()}
   else if(REMOTE)$('gmsg').textContent='Could not read the online copy. Try again in a moment.';
   else $('gmsg').textContent='Could not read crm.db. Is the server still running? Start it with: python3 -m hub crm serve';
 }
