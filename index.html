@@ -238,11 +238,11 @@ function gate(msg){
       m.textContent=r.ok?'Done: open the link in that email on this phone.':'Could not send the link ('+r.status+').'}
     catch(err){m.textContent='No connection.'}}}
 function signOut(){store.clear();ses=null;keep.clear();gate('Signed out.')}
-function stamp(at,offline){
+function stamp(at,offline,cloud){
   const top=document.querySelector('.top');if(!top)return;let el=top.querySelector('.copy');
   if(!el){el=document.createElement('div');el.className='copy';top.appendChild(el)}
   const d=new Date(at),p=n=>String(n).padStart(2,'0');
-  el.innerHTML=`<span>${offline?'Offline copy':'Read-only copy'} of ${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}</span><button type="button" class="btn sm" id="signout">Sign out</button>`;
+  el.innerHTML=`<span>${offline?'Offline copy':'Read-only copy'} of ${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}${cloud?` · <b title="Found by the cloud check; the Mac applies them to the CRM">☁︎ ${cloud} pending</b>`:''}</span><button type="button" class="btn sm" id="signout">Sign out</button>`;
   $('signout').onclick=signOut}
 async function ready(){
   const h=fromHash();
@@ -254,7 +254,37 @@ async function ready(){
   return true}
 async function kept(why){const k=await keep.get();
   if(!k)return {ok:false,data:null,message:why};
-  stamp(k.at,true);return {ok:true,data:k.data,message:''}}
+  stamp(k.at,true,k.data&&k.data.cloud_pending);return {ok:true,data:k.data,message:''}}
+/* Pending updates from the cloud (Tiago, 18/12/2026): the cloud scheduled task (Plaud + Gmail, Mac may be off) adds
+   proposals to crm_pending; they are shown here on the matching card (address, else name) as "cloud" entries until
+   the Mac applies them to crm.db. People not in the CRM get a card of their own, in the type "☁︎ Cloud". */
+const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').trim();
+function overlay(d,rows){
+  if(!d||!Array.isArray(d.contacts)||!rows||!rows.length)return d;
+  const byAddr={},byName={};
+  d.contacts.forEach(c=>{(c.emails||[]).forEach(e=>byAddr[String(e).toLowerCase()]=c);byName[fold(c.name)]=c;(c.aliases||[]).forEach(a=>byName[fold(a)]=c)});
+  const tpl=d.contacts[0]||{};
+  const fresh=(p,id)=>{const c={};for(const k in tpl)c[k]=Array.isArray(tpl[k])?[]:(tpl[k]&&typeof tpl[k]==='object'?{}:null);
+    Object.assign(c,{key:'cloud-'+id,name:p.person||'(sem nome)',group:'☁︎ Cloud',company:p.company||null,role:p.role||null,
+      status:'active',emails:p.email?[p.email]:[],overflow:0,rank:99999,pending:false,profile:null,linkedin:null,origin:'cloud'});
+    d.contacts.push(c);if(p.email)byAddr[String(p.email).toLowerCase()]=c;byName[fold(c.name)]=c;return c};
+  const find=(p,id)=>(p.email&&byAddr[String(p.email).toLowerCase()])||byName[fold(p.person)]||fresh(p,id);
+  const tag='☁︎ Da cloud, por confirmar: ';
+  for(const r of rows){const p=r.payload||{},id=r.id;
+    if(r.kind==='interaction'){const c=find(p,id);
+      const txt=tag+(p.title?p.title+'. ':'')+(p.summary||'');
+      const it={id:-id,date:(p.date||r.created_at||'').slice(0,10),kind:p.kind||'other',status:'cloud',summary:txt,brief:txt,
+        next:p.next||null,source:'cloud',files:[],folded:[]};
+      (/^email/.test(it.kind)?c.email_history:c.meetings).unshift(it)}
+    else if(r.kind==='contact'){const c=find(p,id);
+      c.notes.unshift({id:-id,at:r.created_at,text:tag+[p.company,p.role,p.introduced_by&&('apresentado por '+p.introduced_by),p.note].filter(Boolean).join(' · '),source:'cloud'})}
+    else if(r.kind==='action'){const c=find(p,id);
+      c.actions.unshift({id:-id,title:'☁︎ '+(p.title||''),status:'open',due:p.due||null,project:null,todoist:null,closed:null,reason:null,parent:null,master:false})}}
+  d.cloud_pending=rows.length;return d}
+async function cloudRows(){
+  try{const r=await fetch(C.url+'/rest/v1/crm_pending?status=eq.pending&select=id,created_at,kind,payload&order=id',
+      {headers:{apikey:C.anon,Authorization:'Bearer '+ses.access},cache:'no-store'});
+    return r.ok?await r.json():[]}catch(e){return []}}
 async function read(again){
   if(!ses){gate();return {ok:false,data:null,message:'signed out'}}
   if(Date.now()>ses.exp-60000&&await renew()==='offline')return kept('No connection.');
@@ -268,8 +298,9 @@ async function read(again){
   if(!r.ok)return kept('HTTP '+r.status);
   const rows=await r.json();
   if(!rows.length)return {ok:false,data:null,message:'no copy yet, or this email may not read it'};
-  keep.put({data:rows[0].data,at:rows[0].updated_at});
-  stamp(rows[0].updated_at);return {ok:true,data:rows[0].data,message:''}}
+  const data=overlay(rows[0].data,await cloudRows());
+  keep.put({data,at:rows[0].updated_at});
+  stamp(rows[0].updated_at,false,data.cloud_pending);return {ok:true,data,message:''}}
 window.CRM_REMOTE={ready,
   api:async(path,body)=>{
     if(path==='/api/export'&&!body){try{return await read(true)}catch(e){return kept('No connection.')}}
