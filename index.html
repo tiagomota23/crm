@@ -19,7 +19,7 @@
    LOOK (Tiago, 09/12/2026): simple and streamlined — light gray ground, white panels, one blue accent, red only
    for overdue. LAYOUT: thin top strip (title + counts + tools); the contact card on the left, a narrow list of
    thin one-line rows on the right, sorted by clicking its column headers. Stacked on narrow windows. */
-:root{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--line:#e3e6ea;--ink:#1c2127;--mute:#6b7280;--sky:#2563eb;--pink:#d92d20;--amber:#b45309;--hover:#f3f5f8;--sel:#eaf1fe}
+:root{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--line:#e3e6ea;--ink:#1c2127;--mute:#6b7280;--sky:#2563eb;--pink:#d92d20;--amber:#b45309;--hover:#f3f5f8;--sel:#eaf1fe;--on-accent:#fff;--pink-tint:#fdf1f0;--amber-tint:#fdf4e7;--up-tint:#fdf9f1}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -33,12 +33,15 @@ h1{font-weight:600;font-size:17px;line-height:1.2;margin:0;letter-spacing:-.01em
 .tools input[type=search]{flex:1 1 100%}.tools select{flex:1 1 auto}.tools .btn{flex:0 0 auto;padding:0 10px}
 input,select,textarea{height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:14px}
 textarea{height:auto;min-height:64px;padding:8px 10px;width:100%;resize:vertical}
+/* utilities (instead of inline styles) */
+.empty.pad{padding:12px}textarea.tall{min-height:96px}p.lead{margin:0 0 6px;font-size:14px}
+.mb4{margin:0 0 4px}.mb6{margin:0 0 6px}.mt2{margin:2px 0 0}.mt4{margin:4px 0 0}.mt6{margin:6px 0 0}.m0{margin:0}.mt4b8{margin:4px 0 8px}.mt10{margin:10px 0 0}.mb8{margin:0 0 8px}textarea.mid{min-height:48px}input.filein{height:auto;padding:8px}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn{height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:0 12px;cursor:pointer;white-space:nowrap;font-size:14px}
 .btn:hover{background:var(--hover)}
-.btn.go{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:600}
+.btn.go{background:var(--sky);border-color:var(--sky);color:var(--on-accent);font-weight:600}
 .btn.go:hover{filter:brightness(.95)}
-.btn.on{border-color:var(--pink);color:var(--pink);background:#fdf1f0}
+.btn.on{border-color:var(--pink);color:var(--pink);background:var(--pink-tint)}
 .btn.sm{height:26px;padding:0 8px;font-size:12px}
 .btn:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:2px solid var(--sky);outline-offset:1px}
@@ -77,7 +80,7 @@ ul.items{list-style:none;margin:0;padding:0}
 ul.items>li{padding:8px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:10px;font-size:14px;align-items:start;white-space:pre-line}
 ul.items>li .d{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
 .tag{display:inline-block;font-size:12px;border-radius:4px;padding:0 6px;margin-right:6px;color:var(--mute);background:var(--bg)}
-.tag.m{color:var(--sky);background:var(--sel)}.tag.p{color:var(--amber);background:#fdf4e7}
+.tag.m{color:var(--sky);background:var(--sel)}.tag.p{color:var(--amber);background:var(--amber-tint)}
 .x{text-decoration:line-through;opacity:.6}
 .src{color:var(--mute);font-size:12px}
 .hand{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-bottom:6px}
@@ -89,7 +92,7 @@ section.prof{margin:0 0 16px}section.li{margin:0 0 16px}section.li .hl{margin:0 
 .f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .f>*{flex:1 1 130px}.f>.btn{flex:0 0 auto}
 .f label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:10px 16px;max-width:min(90vw,640px);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--on-accent);border-radius:8px;padding:10px 16px;max-width:min(90vw,640px);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 24px rgba(0,0,0,.15)}
 #toast.show{opacity:1}#toast.err{background:var(--pink)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 #gate{max-width:640px;margin:10vh auto;padding:0 20px}
@@ -112,7 +115,7 @@ section.prof{margin:0 0 16px}section.li{margin:0 0 16px}section.li .hl{margin:0 
 section.car{margin:0 0 14px}section.car>details>summary{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
 section h3 .btn{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
 li.up>.acts{grid-column:2;justify-self:start;margin-top:4px}
-li.up{background:#fdf9f1;border-radius:6px;padding:10px 8px!important;border-top:0!important;margin-bottom:6px}
+li.up{background:var(--up-tint);border-radius:6px;padding:10px 8px!important;border-top:0!important;margin-bottom:6px}
 .tp{margin-top:6px;font-size:13px;white-space:normal}.tp>b{font-size:12px;color:var(--amber)}
 #viewer.sm{inset:12vh max(4vw,calc(50vw - 380px)) auto;max-height:76vh}
 details.fold{grid-column:2/-1;margin-top:2px}details.fold>ul.items{border-left:2px solid var(--line);padding-left:10px}details.fold>summary{cursor:pointer;color:var(--muted);font-size:13px}details.fold ul.items>li{font-size:13px;grid-template-columns:74px minmax(0,1fr) auto;gap:8px}
@@ -483,7 +486,7 @@ function heading(c){if(SORT.k==='name'){const l=fold(surname(c)).replace(/^[^a-z
 function meetRows(r){
   const m=r.flatMap(c=>ahead(c).map(u=>({c,u}))).sort((a,b)=>a.u.date.localeCompare(b.u.date)||(a.u.time||'').localeCompare(b.u.time||'')||a.c.name.localeCompare(b.c.name,'pt'));
   let lastH,h=`<div class="hd mt"><span class="sb">Meeting <span class="n">${m.length}</span></span></div>`;
-  if(!m.length)h+='<p class="empty" style="padding:12px">No meetings ahead.</p>';
+  if(!m.length)h+='<p class="empty pad">No meetings ahead.</p>';
   h+=m.map(({c,u})=>{const t=today(),hh=(u.date===t?'Today · ':days(t,u.date)===1?'Tomorrow · ':'')+fmt(u.date);
     let gh='';if(hh!==lastH){lastH=hh;gh=`<div class="gh">${esc(hh)}</div>`}
     return gh+`<button type="button" role="listitem" class="row mt ${c.key===sel?'sel':''}" data-k="${esc(c.key)}">
@@ -498,7 +501,7 @@ function render(){
   const hd=COLS.map(([k,lab,cls])=>{if(k==='due'&&!lunchMode())lab='Next';const on=SORT.k===k,ar=on?(SORT.dir>0?'↑':'↓'):'↕';
     return `<button type="button" class="sb ${cls}" data-sort="${k}" aria-sort="${on?(SORT.dir>0?'ascending':'descending'):'none'}" title="Sort by ${lab.toLowerCase()}">${lab} <i>${ar}</i>${k==='name'?`<span class="n">${r.length}</span>`:''}</button>`}).join('');
   let h=`<div class="hd">${hd}</div>`;
-  if(!r.length)h+='<p class="empty" style="padding:12px">No contact matches.</p>';
+  if(!r.length)h+='<p class="empty pad">No contact matches.</p>';
   h+=r.map(c=>{
     const hh=heading(c);let gh='';if(hh!==null&&hh!==lastH){lastH=hh;gh=`<div class="gh">${esc(hh)}</div>`}
     return gh+`<button type="button" role="listitem" class="row ${state(c)} ${c.key===sel?'sel':''}" data-k="${esc(c.key)}">
@@ -510,7 +513,7 @@ function render(){
 }
 /* talking points: Tiago edits them (one per line); Network CRM keeps them (crm points), the model never overwrites */
 const upOf=(c,m)=>(c.upcoming||[]).find(u=>u.interaction===m.id);
-const ptsField=u=>`<label class="src">Talking points: one per line<textarea class="ept" style="min-height:96px">${esc((u.points||[]).join('\n'))}</textarea></label>${u.points_manual?`<div class="f"><button type="button" class="btn sm ptsreset" data-i="${esc(u.interaction||'')}">Back to suggested points</button></div>`:''}`;
+const ptsField=u=>`<label class="src">Talking points: one per line<textarea class="ept tall">${esc((u.points||[]).join('\n'))}</textarea></label>${u.points_manual?`<div class="f"><button type="button" class="btn sm ptsreset" data-i="${esc(u.interaction||'')}">Back to suggested points</button></div>`:''}`;
 const ptsArgs=(f,u,target)=>{const t=f.querySelector('.ept');if(!t)return null;const v=t.value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
   if(v===(u.points||[]).join('\n'))return null;return ['points',...target,v?'--set='+v:'--clear']};
 const bindPtsReset=(f,u,target)=>{const r=f&&f.querySelector('.ptsreset');if(r)r.onclick=()=>write(['points',...target,'--clear'],'Back to the suggested points.')};
@@ -540,14 +543,14 @@ function linkedin(c){const L=c.linkedin;if(!L)return '';
   const car=(L.career||[]).map(p=>`<li class="${p.to?'':'now'}"><b>${esc(p.role||'')}</b> · ${esc(p.org||'')}${p.kind&&p.kind!=='main'?' <span class="tag">'+esc(p.kind)+'</span>':''}<span class="d">${span(p.from,p.to)}</span></li>`).join('');
   const edu=(L.education||[]).map(e=>esc([e.degree,e.school].filter(Boolean).join(', '))+(e.from||e.to?' ('+esc([e.from,e.to].filter(Boolean).join('–'))+')':'')).join(' · ');
   const cur=(L.current||[]).map(x=>esc(x.role||'')+' · '+esc(x.org||'')+(x.since?' since '+esc(ym(x.since)):'')).join('<br>');
-  return `<div class="li"><p class="src" style="margin:0 0 6px"><b>LinkedIn</b>${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">open profile ↗</a>`:''}${L.file_id?` · <button type="button" class="lnk" data-cfile="${esc(L.file_id)}">PDF ↓</button>`:''}${L.location?' · '+esc(L.location):''}</p>
+  return `<div class="li"><p class="src mb6"><b>LinkedIn</b>${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">open profile ↗</a>`:''}${L.file_id?` · <button type="button" class="lnk" data-cfile="${esc(L.file_id)}">PDF ↓</button>`:''}${L.location?' · '+esc(L.location):''}</p>
    ${L.headline?`<p class="hl">${esc(L.headline)}</p>`:''}
-   ${L.summary_pt?`<p style="margin:0 0 6px;font-size:14px">${esc(L.summary_pt)}</p>`:''}
+   ${L.summary_pt?`<p class="lead">${esc(L.summary_pt)}</p>`:''}
    ${car?`<ul class="tl">${car}</ul>`:''}
-   ${edu?`<p class="src" style="margin:6px 0 0"><b>Education:</b> ${edu}</p>`:''}
-   ${(L.languages||[]).length?`<p class="src" style="margin:2px 0 0"><b>Languages:</b> ${esc(L.languages.join(', '))}</p>`:''}
-   ${(L.skills||[]).length?`<p class="src" style="margin:2px 0 0"><b>Skills:</b> ${esc(L.skills.join(', '))}</p>`:''}
-   ${L.at?`<p class="src" style="margin:4px 0 0">From the LinkedIn PDF saved ${esc(fmt(L.at))}</p>`:''}</div>`}
+   ${edu?`<p class="src mt6"><b>Education:</b> ${edu}</p>`:''}
+   ${(L.languages||[]).length?`<p class="src mt2"><b>Languages:</b> ${esc(L.languages.join(', '))}</p>`:''}
+   ${(L.skills||[]).length?`<p class="src mt2"><b>Skills:</b> ${esc(L.skills.join(', '))}</p>`:''}
+   ${L.at?`<p class="src mt4">From the LinkedIn PDF saved ${esc(fmt(L.at))}</p>`:''}</div>`}
 /* "Now": the current role from LinkedIn, else the profile's first bullet (who they are now) */
 const bullets=c=>c.profile?c.profile.text.split('\n').map(l=>l.replace(/^[•\-*]\s*/,'').trim()).filter(Boolean):[];
 function nowLine(c){const L=c.linkedin,ym=x=>{const p=String(x).split('-');return p.length===2?p[1]+'/'+p[0]:p[0]};
@@ -599,7 +602,7 @@ function card(k){
     const when=b.in_days===0?'today':b.in_days===1?'tomorrow':`in ${b.in_days} days`;
     return `<p class="now bday${b.in_days<=14?' near':''}"><b>Birthday:</b> ${b.day} ${MN[b.month-1]}${b.year?` (${b.year})`:''}${b.in_days<=14?` · <span>${when}${b.turns?', turns '+b.turns:''}</span>`:''}</p>`})(c.birthday):''}
   <section class="who">
-   ${extraRoles.length?`<p class="src" style="margin:0 0 4px">${extraRoles.map(r=>esc(r.org)+(r.role?' — '+esc(r.role):'')+(r.kind!=='main'?' ('+esc(r.kind)+')':'')+(roleSpan(r)?' · '+esc(roleSpan(r)):'')).join(' · ')}</p>`:''}
+   ${extraRoles.length?`<p class="src mb4">${extraRoles.map(r=>esc(r.org)+(r.role?' — '+esc(r.role):'')+(r.kind!=='main'?' ('+esc(r.kind)+')':'')+(roleSpan(r)?' · '+esc(roleSpan(r)):'')).join(' · ')}</p>`:''}
    <details id="edd"${openEdit===c.key?' open':''}><summary>Edit details</summary><div class="form">${groupList()}
     <div class="f"><label>Type<input id="eg" list="groups" value="${esc(c.group||'')}"></label><label>Every (months)<input id="ef" type="number" min="1" step="1" value="${esc(c.frequency??'')}"></label>
     <label>Status<select id="es">${opts(['active','paused','archived'],c.status)}</select></label></div>
@@ -614,7 +617,7 @@ function card(k){
     <div class="f"><input id="ea" placeholder="Add another name" aria-label="Add another name"><button type="button" class="btn" id="eago">Add</button></div>
     ${detRows('Roles','role',c.roles.map(r=>({id:r.id,label:esc(r.org)+(r.role?' — '+esc(r.role):'')+(r.kind!=='main'?' ('+esc(r.kind)+')':'')+(roleSpan(r)?' · '+esc(roleSpan(r)):''),locked:r.source==='linkedin'})),null,false)}
     <div class="f"><label>New company<input id="ec" value=""></label><label>Role<input id="er" value=""></label><button type="button" class="btn" id="ecgo">Change company</button></div>
-    <p class="src" style="margin:0">A company change closes the current main role. A removed email, phone or address is never added back by a scan; adding it here does.</p>
+    <p class="src m0">A company change closes the current main role. A removed email, phone or address is never added back by a scan; adding it here does.</p>
    </div></details></section>
   <div class="kpis"><div class="kpi"><span>Last met</span><b>${esc(fmt(c.last))}</b></div>
    <div class="kpi ${st}"><span>Due${dueTxt?' · '+esc(dueTxt):''}</span><b>${esc(fmt(c.due))}</b></div>
@@ -630,7 +633,7 @@ function card(k){
     ...c.history.map(h=>({d:h.date,h:hist(h),b:h.subject?`<span class="acts"><button type="button" class="btn sm" data-open="n${esc(h.note)}">Open</button></span>`:''}))
    ].sort((a,b)=>(b.up||0)-(a.up||0)||(a.up?(a.d||'').localeCompare(b.d||''):(b.d||'').localeCompare(a.d||''))),x=>li(x.d,x.h,x.b).replace('<li>',x.up?'<li class="up">':'<li>'),'No interactions on record.')}</section>
   <section class="car"><details><summary>Notes${prof.length?' · summary':''} · ${c.notes.length+c.email_notes.length} on record${c.profile&&c.profile.stale?' <small>· summary updating…</small>':''}</summary>
-   ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src" style="margin:4px 0 8px">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
+   ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src mt4b8">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
    <div class="f"><textarea id="nt" placeholder="New note (it feeds the summary)" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn go" id="ngo">Add note</button></div>
    <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`,`<span class="acts"><button type="button" class="btn sm" data-nedit="${esc(n.id)}">Edit</button><button type="button" class="btn sm" data-nrm="${esc(n.id)}">Remove</button></span>`),'No notes.')}</details></details></section>`;
   bindCard(c,pend);$('card').scrollTop=0;
@@ -638,30 +641,30 @@ function card(k){
 function bindCard(c,pend){
   const k=c.key,v=id=>$(id).value.trim();
   $('back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);card(null)};
-  $('logbtn').onclick=()=>{modal(`${c.name} · log contact`,`<div class="form" style="margin:10px 0 0">
+  $('logbtn').onclick=()=>{modal(`${c.name} · log contact`,`<div class="form mt10">
    <div class="f"><select id="lk" aria-label="Kind">${opts(KINDS,'lunch')}</select><input id="ld" type="date" value="${today()}" aria-label="Date">
    <select id="ls" aria-label="Status"><option value="log">happened</option><option value="plan">is planned</option></select></div>
    <div class="f"><textarea id="ln" placeholder="Brief summary: what was discussed" aria-label="Summary"></textarea></div>
    <div class="f"><input id="lx" placeholder="Next steps" aria-label="Next steps"><button type="button" class="btn go" id="lgo">Save</button></div>
-   <p class="src" style="margin:0">Breakfast, lunch, coffee, dinner, call, meeting and visit move Last met; business meetings and emails do not. Attach the detail (transcript, write-up, thread) with Edit on the entry.</p></div>`);
+   <p class="src m0">Breakfast, lunch, coffee, dinner, call, meeting and visit move Last met; business meetings and emails do not. Attach the detail (transcript, write-up, thread) with Edit on the entry.</p></div>`);
     $('ln').focus();$('lgo').onclick=async()=>{if(!v('ld'))return toast('Pick a date.',true);const a=[v('ls'),v('ln')?'--notes='+v('ln'):null,v('lx')?'--next='+v('lx'):null,'--',k,v('lk'),v('ld')].filter(x=>x!==null);if(await write(a))closeModal()}};
   $('card').querySelectorAll('[data-sdis]').forEach(b=>b.onclick=()=>write(['suggest','--dismiss='+b.dataset.sdis],'Dismissed; it will not come back.'));
   $('card').querySelectorAll('[data-sacc]').forEach(b=>b.onclick=()=>{const sg=c.suggestions.find(x=>String(x.id)===b.dataset.sacc);if(!sg)return;const t=today();
-    modal(`${c.name} · accept suggested action`,`<div class="form" style="margin:10px 0 0">
+    modal(`${c.name} · accept suggested action`,`<div class="form mt10">
     <div class="f"><label>Title<input id="st" value="${esc(sg.title)}"></label></div>
     <div class="f"><label>Due<input id="sd" type="date" value="${esc(sg.due&&sg.due>=t?sg.due:'')}"></label><label>Project<select id="sp">${opts(PROJECTS,'network')}</select></label></div>
-    ${sg.description?`<p class="src" style="margin:0 0 8px">${esc(sg.description)}</p>`:''}
+    ${sg.description?`<p class="src mb8">${esc(sg.description)}</p>`:''}
     <div class="f"><button type="button" class="btn go" id="sgo">Send to Action Hub</button></div>
-    <p class="src" style="margin:0">Goes to the Action Hub inbox as a proposal; it files it in Todoist on its next run.</p></div>`);
+    <p class="src m0">Goes to the Action Hub inbox as a proposal; it files it in Todoist on its next run.</p></div>`);
     $('st').focus();$('sgo').onclick=async()=>{const a=['suggest','--accept='+sg.id];const ti=$('st').value.trim();if(!ti)return toast('Give the action a title.',true);
       if(ti!==sg.title)a.push('--title='+ti);if($('sd').value)a.push('--due='+$('sd').value);if($('sp').value!=='network')a.push('--project='+$('sp').value);
       if(await write(a,'Sent to the Action Hub inbox.'))closeModal()}});
-  $('propbtn').onclick=()=>{const t=today();modal(`${c.name} · propose a follow-up`,`<div class="form" style="margin:10px 0 0">
+  $('propbtn').onclick=()=>{const t=today();modal(`${c.name} · propose a follow-up`,`<div class="form mt10">
     <div class="f"><label>Title<input id="at" value="reach out: ${esc(c.name)}${c.company?' ('+esc(c.company)+')':''}"></label></div>
     <div class="f"><label>Due<input id="ad" type="date" value="${esc(c.due&&c.due>t?c.due:t)}"></label><label>Project<select id="ap">${opts(PROJECTS,'network')}</select></label></div>
     <div class="f"><textarea id="ax" placeholder="What is expected, context" aria-label="Description"></textarea></div>
     <div class="f"><button type="button" class="btn go" id="ago">Send proposal</button></div>
-    <p class="src" style="margin:0">Goes to the Action Hub inbox; it files it in Todoist on its next run, after your go.</p></div>`);
+    <p class="src m0">Goes to the Action Hub inbox; it files it in Todoist on its next run, after your go.</p></div>`);
     $('at').focus();$('ago').onclick=async()=>{if(await propose(c))closeModal()}};
   const yes=$('card').querySelector('[data-yes]'),no=$('card').querySelector('[data-no]');
   if(yes)yes.onclick=()=>write(['confirm','--',k]);if(no)no.onclick=()=>write(['cancel','--',k]);
@@ -700,9 +703,9 @@ function bindCard(c,pend){
     const f=document.createElement('div');f.className='form ed';f.style.gridColumn='1/-1';
     f.innerHTML=`<div class="f"><label>Kind<select class="ek">${opts(KINDS.includes(m.kind)?KINDS:[m.kind,...KINDS],m.kind)}</select></label></div>
      <label class="src">Brief summary: what was discussed<textarea class="es">${esc(m.summary)}</textarea></label>
-     <label class="src">Next steps<textarea class="en" style="min-height:48px">${esc(m.next||'')}</textarea></label>
+     <label class="src">Next steps<textarea class="en mid">${esc(m.next||'')}</textarea></label>
      ${upOf(c,m)?ptsField(upOf(c,m)):''}
-     <div class="f"><label>Attach the detail (transcript, write-up, thread)<input type="file" class="ef" style="height:auto;padding:8px"></label></div>
+     <div class="f"><label>Attach the detail (transcript, write-up, thread)<input type="file" class="ef filein"></label></div>
      <div class="f"><button type="button" class="btn go">Save</button><button type="button" class="btn">Cancel</button></div>`;
     li.appendChild(f);const [save,cancel]=f.lastElementChild.querySelectorAll('button');f.querySelector('.es').focus();
     if(upOf(c,m))bindPtsReset(f,upOf(c,m),['--interaction='+m.id]);
