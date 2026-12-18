@@ -204,7 +204,8 @@ document.documentElement.classList.add('ro');
 const st=document.createElement('style');
 st.textContent='.ro #card .btn:not(.back),.ro #add,.ro #edd,.ro #propbtn,.ro #logbtn,.ro #card .acts{display:none!important}'+
   '.copy{font-size:12px;color:var(--mute);margin-left:auto;display:flex;gap:10px;align-items:center}'+
-  '#gate form{display:flex;flex-direction:column;gap:8px;max-width:360px}#gate input{font-size:16px;height:40px}#gate .btn{height:40px}';
+  '#gate form{display:flex;flex-direction:column;gap:8px;max-width:360px}#gate input{font-size:16px;height:40px}#gate .btn{height:40px}'+
+  '#gate .gicon{border-radius:13px;display:block;margin-bottom:14px}#gate .gmore{margin-top:18px}#gate #lf{margin-top:8px}';
 document.head.appendChild(st);
 
 function fromHash(){
@@ -228,10 +229,10 @@ function google(){
     '&prompt=select_account&login_hint='+encodeURIComponent(C.email)}
 function gate(msg){
   $('app').hidden=true;const g=$('gate');g.hidden=false;
-  g.innerHTML=`<img src="crm-icon-180.png" alt="" width="56" height="56" style="border-radius:13px;display:block;margin-bottom:14px"><h1>Network CRM</h1><p>${escH(msg||'Sign in with your Google account.')}</p>
+  g.innerHTML=`<img src="crm-icon-180.png" alt="" width="56" height="56" class="gicon"><h1>Network CRM</h1><p>${escH(msg||'Sign in with your Google account.')}</p>
     <form id="gf"><button class="btn go" type="button" id="gbtn">Sign in with Google</button></form>
-    <details style="margin-top:18px"><summary class="src">Or get a login link by email</summary>
-    <form id="lf" style="margin-top:8px"><input type="email" id="le" autocomplete="email" required aria-label="Email">
+    <details class="gmore"><summary class="src">Or get a login link by email</summary>
+    <form id="lf"><input type="email" id="le" autocomplete="email" required aria-label="Email">
     <button class="btn" type="submit">Send login link</button></form></details><p id="lm" class="src"></p>`;
   $('gbtn').onclick=()=>{$('lm').textContent='Opening Google…';google()};
   $('le').value=C.email;
@@ -334,9 +335,12 @@ body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 #a2sheet .a2h{display:flex;gap:12px;align-items:center}#a2sheet .a2h>div{flex:1}#a2sheet .a2h img{border-radius:10px}
 #a2sheet ol{margin:12px 0 4px;padding-left:1.4em}#a2sheet li{margin:0 0 10px}#a2sheet .a2n{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 #a2sheet .ico{width:1.3em;height:1.3em;vertical-align:-.28em;color:var(--sky);fill:currentColor}#a2sheet .ico path,#a2sheet .ico rect{fill:none}#a2sheet .ico.pag rect{fill:currentColor}
-#a2sheet .a2arrow{position:absolute;left:34%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#fff;font-size:38px;line-height:1;animation:a2b 1.1s ease-in-out infinite}
+#a2sheet .a2arrow{position:absolute;left:34%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:var(--on-accent);font-size:38px;line-height:1;animation:a2b 1.1s ease-in-out infinite}
 @keyframes a2b{50%{transform:translate(-50%,8px)}}@media (prefers-reduced-motion:reduce){#a2sheet .a2arrow{animation:none}}
-body:has(#a2sheet) #a2hs{display:none}.a2btn{white-space:nowrap}#gate>.a2btn{display:block;margin-top:14px}`;
+body:has(#a2sheet) #a2hs{display:none}.a2btn{white-space:nowrap}
+#gate .a2first{max-width:420px;margin:0 0 6px}#gate .a2first ol{margin:8px 0 12px;padding-left:1.4em}#gate .a2first li{margin:0 0 8px}
+#gate .a2first .ico{width:1.3em;height:1.3em;vertical-align:-.28em;color:var(--sky);fill:currentColor}#gate .a2first .ico path,#gate .a2first .ico rect{fill:none}#gate .a2first .ico.pag rect{fill:currentColor}
+#gate .a2t{margin:14px 0 4px}#gate .a2first .a2ok{margin:4px 0 8px}body:has(#gate:not([hidden])) #a2hs{display:none}`;
   document.head.appendChild(css);
   const SHARE='<svg class="ico" viewBox="0 0 24 24" aria-label="Share" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const MORE='<svg class="ico" viewBox="0 0 24 24" aria-label="More" role="img"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -373,8 +377,22 @@ body:has(#a2sheet) #a2hs{display:none}.a2btn{white-space:nowrap}#gate>.a2btn{dis
     el.querySelector('.a2ok').onclick=sheet;
     el.querySelector('.a2x').onclick=()=>{try{localStorage.setItem(KEY,String(Date.now()+14*864e5))}catch(e){}el.remove();document.body.classList.remove('com-a2hs')};
     document.body.appendChild(el);document.body.classList.add('com-a2hs')}
+  /* Install BEFORE sign-in (Tiago, 18/12/2026, standard 6): on iOS the installed app keeps its own session, so a
+     sign-in done first in Safari would have to be repeated in the app. The sign-in screen opens with the install
+     steps; signing in comes second, from the Home Screen icon. */
+  function first(g){
+    if(g.querySelector('.a2first'))return;
+    const d=document.createElement('div');d.className='a2first';
+    d.innerHTML=`<p class="a2t"><b>1. First, install the CRM on this phone</b></p>
+      <p class="src">The installed app keeps its own sign-in, so install first and sign in from its Home Screen icon.</p>
+      ${ios?steps().replace(' (where the arrow points)',''):'<button type="button" class="btn go a2ok">Install app</button>'}
+      <p class="a2t"><b>2. Then sign in</b> <span class="src">(in the app, or here to use it in the browser)</span></p>`;
+    const h=g.querySelector('h1');h?h.after(d):g.prepend(d);
+    const b=d.querySelector('.a2ok');if(b)b.onclick=sheet;
+    const s=d.querySelector('#a2safari');if(s)s.onclick=()=>{location.href='x-safari-'+location.href}}
   function buttons(){
-    const spots=[$('gate')&&!$('gate').hidden?$('gate'):null,document.querySelector('.top .copy')].filter(Boolean);
+    const g=$('gate');if(g&&!g.hidden)first(g);
+    const spots=[document.querySelector('.top .copy')].filter(Boolean);
     for(const a of spots)if(!a.querySelector('.a2btn')){
       const b=document.createElement('button');b.type='button';b.className='btn sm a2btn';b.textContent='📲 Install app';b.onclick=sheet;
       a.classList.contains('copy')?a.prepend(b):a.appendChild(b)}}
