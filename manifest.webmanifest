@@ -1,9 +1,12 @@
 {
  "name": "Network CRM",
  "short_name": "CRM",
+ "id": "./",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
+ "orientation": "portrait",
+ "description": "Read-only copy of the Network CRM, also offline",
  "background_color": "#f5f6f8",
  "theme_color": "#2563eb",
  "icons": [

@@ -11,6 +11,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <meta name="apple-mobile-web-app-title" content="CRM">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 /* VOICE: calm, exact, a private working tool; facts first, no decoration.
    LOOK (Tiago, 09/12/2026): simple and streamlined — light gray ground, white panels, one blue accent, red only
@@ -167,12 +170,26 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
    local page. Sign-in with Google (Supabase Auth, Google provider; sign-ups off, so only the existing user
    tiago.mota@gmail.com gets in; 11/12/2026), or as a fallback a one-time link to that email. Then the page reads the
    one snapshot row the Mac uploads (row-level security: only that email). Read-only: buttons that change the CRM, and
-   the full-email and file viewers (they need the Mac), are hidden. The session is kept in this browser only. */
+   the full-email and file viewers (they need the Mac), are hidden. The session is kept in this browser only.
+   Installable app (Tiago, 18/12/2026): a service worker (sw.js) keeps the page itself offline, and the last copy read
+   is kept in this browser's IndexedDB (persistent storage asked for), so the CRM opens without a connection, marked
+   "Offline copy". Signing out deletes the kept copy. */
 (function(){
 const C=window.CRM_CONF,K='crm-session';
 const store={get(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}},
   set(v){try{localStorage.setItem(K,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(K)}catch(e){}}};
 let ses=store.get();
+/* the last snapshot read, kept on the phone (IndexedDB, one record) */
+const idb=(mode,fn)=>new Promise(res=>{try{const o=indexedDB.open('crm',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('kv');
+  o.onsuccess=()=>{try{const t=o.result.transaction('kv',mode),r=fn(t.objectStore('kv'));
+      t.oncomplete=()=>res(r&&'result' in r?r.result:true);t.onerror=t.onabort=()=>res(null)}catch(e){res(null)}};
+  o.onerror=()=>res(null)}catch(e){res(null)}});
+const keep={get:()=>idb('readonly',s=>s.get('snap')),put:v=>idb('readwrite',s=>s.put(v,'snap')),
+  clear:()=>idb('readwrite',s=>s.delete('snap'))};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&window.isSecureContext)
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
 const $=id=>document.getElementById(id);
 const escH=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.documentElement.classList.add('ro');
@@ -196,7 +213,7 @@ async function renew(){
       headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:ses.refresh})});
     if(!r.ok)return false;const j=await r.json();
     ses={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+1000*(j.expires_in||3600)};store.set(ses);return true}
-  catch(e){return false}}
+  catch(e){return 'offline'}}
 function google(){
   const back=location.origin+location.pathname;
   location.href=C.url+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(back)+
@@ -215,33 +232,42 @@ function gate(msg){
         headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({email:$('le').value.trim(),create_user:false})});
       m.textContent=r.ok?'Done: open the link in that email on this phone.':'Could not send the link ('+r.status+').'}
     catch(err){m.textContent='No connection.'}}}
-function signOut(){store.clear();ses=null;gate('Signed out.')}
-function stamp(at){
+function signOut(){store.clear();ses=null;keep.clear();gate('Signed out.')}
+function stamp(at,offline){
   const top=document.querySelector('.top');if(!top)return;let el=top.querySelector('.copy');
   if(!el){el=document.createElement('div');el.className='copy';top.appendChild(el)}
   const d=new Date(at),p=n=>String(n).padStart(2,'0');
-  el.innerHTML=`<span>Read-only copy of ${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}</span><button type="button" class="btn sm" id="signout">Sign out</button>`;
+  el.innerHTML=`<span>${offline?'Offline copy':'Read-only copy'} of ${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}</span><button type="button" class="btn sm" id="signout">Sign out</button>`;
   $('signout').onclick=signOut}
 async function ready(){
   const h=fromHash();
   if(typeof h==='string'){gate(/sign.?ups? not allowed|signup/i.test(h)?'That Google account is not allowed here.':'Sign-in did not work: '+h);return false}
   if(!ses){gate();return false}
-  if(Date.now()>ses.exp-60000&&!await renew()){store.clear();ses=null;gate('Your session ended. Sign in again.');return false}
+  if(Date.now()>ses.exp-60000){const r=await renew();
+    if(r==='offline'&&await keep.get())return true;   /* no connection: open the kept copy */
+    if(r!==true){store.clear();ses=null;gate(r==='offline'?'No connection, and no copy kept on this phone yet.':'Your session ended. Sign in again.');return false}}
   return true}
+async function kept(why){const k=await keep.get();
+  if(!k)return {ok:false,data:null,message:why};
+  stamp(k.at,true);return {ok:true,data:k.data,message:''}}
 async function read(again){
   if(!ses){gate();return {ok:false,data:null,message:'signed out'}}
-  if(Date.now()>ses.exp-60000)await renew();
-  const r=await fetch(C.url+'/rest/v1/crm_snapshot?id=eq.1&select=data,updated_at',
-    {headers:{apikey:C.anon,Authorization:'Bearer '+ses.access},cache:'no-store'});
+  if(Date.now()>ses.exp-60000&&await renew()==='offline')return kept('No connection.');
+  let r;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
+  try{r=await fetch(C.url+'/rest/v1/crm_snapshot?id=eq.1&select=data,updated_at',
+    {headers:{apikey:C.anon,Authorization:'Bearer '+ses.access},cache:'no-store',signal:ac.signal})}
+  catch(e){return kept('No connection.')}
+  finally{clearTimeout(t)}
   if(r.status===401&&again&&await renew())return read(false);
   if(r.status===401){store.clear();ses=null;gate('Your session ended. Sign in again.');return {ok:false,data:null,message:'signed out'}}
-  if(!r.ok)return {ok:false,data:null,message:'HTTP '+r.status};
+  if(!r.ok)return kept('HTTP '+r.status);
   const rows=await r.json();
   if(!rows.length)return {ok:false,data:null,message:'no copy yet, or this email may not read it'};
+  keep.put({data:rows[0].data,at:rows[0].updated_at});
   stamp(rows[0].updated_at);return {ok:true,data:rows[0].data,message:''}}
 window.CRM_REMOTE={ready,
   api:async(path,body)=>{
-    if(path==='/api/export'&&!body){try{return await read(true)}catch(e){return {ok:false,data:null,message:'No connection.'}}}
+    if(path==='/api/export'&&!body){try{return await read(true)}catch(e){return kept('No connection.')}}
     return {ok:false,data:null,message:'On the phone the CRM is read-only; full emails and files open on the Mac.'}}};
 })();
 
@@ -485,7 +511,7 @@ function card(k){
   ${(c.suggestions||[]).length?`<section class="sugs"><h3>Suggested actions <small>${c.suggestions.length}</small></h3><ul class="items">${c.suggestions.map(sg=>li(sg.interaction_date,`<b>${esc(sg.title)}</b>${sg.description?`<br>${esc(sg.description)}`:''}<br><span class="src">from the ${esc(sg.interaction_kind||'interaction')} of ${esc(fmt(sg.interaction_date))}${sg.due?' · suggested due '+esc(fmt(sg.due)):''}</span>`,`<span class="acts"><button type="button" class="btn sm go" data-sacc="${esc(sg.id)}">Accept…</button><button type="button" class="btn sm" data-sdis="${esc(sg.id)}">Dismiss</button></span>`)).join('')}</ul></section>`:''}
   <section><h3>Next actions <small>${open.length}</small><button type="button" class="btn sm" id="propbtn">+ Propose follow-up</button></h3>${nextList(open.sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')),act)}</section>
   <section><h3>Interactions <small>${c.meetings.length+c.email_history.length+c.history.length+c.upcoming.filter(u=>!u.interaction).length}</small><button type="button" class="btn sm" id="logbtn">+ Log contact</button></h3>${interList([
-    ...c.upcoming.map(u=>({d:u.date,up:1,h:upc(u),b:upBtns(u)})),
+    ...c.upcoming.map(u=>({d:u.date,up:1,h:upc(u),b:upBtns(u)+(()=>{const m=u.interaction&&c.meetings.find(x=>x.id===u.interaction);return m?folded(m):''})()})),
     ...c.meetings.filter(m=>!upIds.has(m.id)).map(m=>({d:m.date,h:inter(m,`<span class="tag ${MK.has(m.kind)?'m':''} ${m.status==='pending'?'p':''}">${esc(m.kind)}${m.status!=='done'?' · '+esc(m.status):''}</span>`,m.kind==='business'?' · does not count as a catch-up':''),b:voidBtn(m)+folded(m)})),
     ...c.email_history.map(e=>({d:e.date,h:inter(e,`<span class="tag">${esc(e.kind)}</span>`),b:voidBtn(e)})),
     ...c.history.map(h=>({d:h.date,h:hist(h),b:h.subject?`<span class="acts"><button type="button" class="btn sm" data-open="n${esc(h.note)}">Open</button></span>`:''}))
