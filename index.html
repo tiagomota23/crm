@@ -269,6 +269,83 @@ window.CRM_REMOTE={ready,
   api:async(path,body)=>{
     if(path==='/api/export'&&!body){try{return await read(true)}catch(e){return kept('No connection.')}}
     return {ok:false,data:null,message:'On the phone the CRM is read-only; full emails and files open on the Mac.'}}};
+
+/* INSTALL (Tiago, 18/12/2026, as in the family-tree app): iOS has no install button for sites, only Share → "Add to Home
+   Screen". So: Android/desktop with beforeinstallprompt → one tap on "Install"; iPhone/iPad in Safari or Chrome/Edge/
+   Firefox → the steps with the right icons and an arrow to the button; inside Gmail, WhatsApp, LinkedIn… → "Open in
+   Safari". Closing (×) hides the card for 14 days; "Install app" stays in the top strip and on the sign-in screen.
+   Never shown when already open as the app. ?a2hs (=chrome, =inapp) forces the iOS sheet for testing. */
+(()=>{
+  const KEY='crm-a2hs-closed',ua=navigator.userAgent,Q=new URLSearchParams(location.search);
+  const force=Q.has('a2hs')?(Q.get('a2hs')||'safari'):'';
+  const ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const ios=!!force||/iPhone|iPod/.test(ua)||ipad;
+  const inapp=force?force==='inapp':/GSA\/|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter|LinkedInApp|MicroMessenger|WhatsApp/.test(ua);
+  const other=force?force==='chrome':/CriOS|FxiOS|EdgiOS/.test(ua);
+  const standalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  if(standalone&&!force)return;
+  let ask=null;
+  const css=document.createElement('style');
+  css.textContent=`#a2hs{position:fixed;z-index:900;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));margin:0 auto;max-width:520px;display:flex;align-items:center;gap:10px;padding:10px 8px 10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13.5px;line-height:1.35}
+#a2hs img{flex:none;border-radius:8px}#a2hs p{margin:0;flex:1}#a2hs b{display:block;color:var(--sky)}
+.a2x{flex:none;align-self:flex-start;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer}
+body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+#a2sheet{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(70px + env(safe-area-inset-bottom,0px))}
+#a2sheet .a2c{background:var(--panel);border-radius:16px;max-width:520px;width:100%;padding:14px 16px 12px;box-shadow:0 10px 40px rgba(0,0,0,.3);line-height:1.45}
+#a2sheet .a2h{display:flex;gap:12px;align-items:center}#a2sheet .a2h>div{flex:1}#a2sheet .a2h img{border-radius:10px}
+#a2sheet ol{margin:12px 0 4px;padding-left:1.4em}#a2sheet li{margin:0 0 10px}#a2sheet .a2n{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
+#a2sheet .ico{width:1.3em;height:1.3em;vertical-align:-.28em;color:var(--sky);fill:currentColor}#a2sheet .ico path,#a2sheet .ico rect{fill:none}#a2sheet .ico.pag rect{fill:currentColor}
+#a2sheet .a2arrow{position:absolute;left:34%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#fff;font-size:38px;line-height:1;animation:a2b 1.1s ease-in-out infinite}
+@keyframes a2b{50%{transform:translate(-50%,8px)}}@media (prefers-reduced-motion:reduce){#a2sheet .a2arrow{animation:none}}
+body:has(#a2sheet) #a2hs{display:none}.a2btn{white-space:nowrap}#gate>.a2btn{display:block;margin-top:14px}`;
+  document.head.appendChild(css);
+  const SHARE='<svg class="ico" viewBox="0 0 24 24" aria-label="Share" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const MORE='<svg class="ico" viewBox="0 0 24 24" aria-label="More" role="img"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+  const PAGE='<svg class="ico pag" viewBox="0 0 24 24" aria-label="page icon" role="img"><path d="M4 7h6M4 12h16M4 17h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="13" y="4" width="7" height="5" rx="1.5" fill="currentColor" stroke="none"/></svg>';
+  const ADD='<svg class="ico" viewBox="0 0 24 24" aria-label="Add" role="img"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function steps(){
+    if(inapp)return `<ol><li>This page opened inside another app, which cannot install it.</li>
+      <li><button type="button" class="btn go" id="a2safari">Open in Safari</button></li><li>In Safari, tap "Install app" again.</li></ol>`;
+    if(other)return `<ol><li>Tap Share ${SHARE} in the address bar (top right).</li>
+      <li>Choose "Add to Home Screen" ${ADD} (scroll the list down if you don't see it).</li><li>Tap "Add". The CRM gets its own icon, like an app.</li></ol>`;
+    if(ipad)return `<ol><li>Tap Share ${SHARE} at the top, next to the address (or first the ${PAGE} icon inside the address).</li>
+      <li>Choose "Add to Home Screen" ${ADD} (scroll the list down if you don't see it).</li><li>Tap "Add". The CRM gets its own icon.</li></ol>`;
+    return `<ol><li>In Safari's bar at the bottom, tap the ${PAGE} icon <b>left of the address</b> (where the arrow points). If you see ${MORE}, you can tap that.</li>
+      <li>In the menu, tap "Share" ${SHARE}; then scroll the list down and choose "Add to Home Screen" ${ADD}.</li>
+      <li>Tap "Add". The CRM gets its own icon, opens without Safari's bars and works offline.</li></ol>
+      <p class="a2n">If your bar shows the Share button ${SHARE} directly, tap it and go on from step 2. Don't see any of this? Open this address in Safari (not inside WhatsApp or Gmail).</p>`}
+  function sheet(){
+    if(ask){const e=ask;e.prompt();e.userChoice.then(r=>{if(r.outcome==='accepted'){ask=null;done()}}).catch(()=>{});return}
+    if(!ios)return;
+    let f=$('a2sheet');if(f)f.remove();
+    f=document.createElement('div');f.id='a2sheet';f.setAttribute('role','dialog');f.setAttribute('aria-modal','true');f.setAttribute('aria-label','Install the CRM on the Home Screen');
+    f.innerHTML=`<div class="a2c"><div class="a2h"><img src="crm-icon-180.png" alt="" width="44" height="44"><div><b>Install the CRM on your Home Screen</b><br><span class="src">Three taps, once.</span></div>
+      <button type="button" class="a2x" aria-label="Close" title="Close">×</button></div>${steps()}</div>${!inapp&&!other&&!ipad?'<div class="a2arrow" aria-hidden="true">↓</div>':''}`;
+    document.body.appendChild(f);
+    f.onclick=ev=>{if(ev.target===f||ev.target.closest('.a2x'))f.remove()};
+    const s=$('a2safari');if(s)s.onclick=()=>{location.href='x-safari-'+location.href}}
+  function done(){const c=$('a2hs');if(c)c.remove();document.body.classList.remove('com-a2hs');document.querySelectorAll('.a2btn').forEach(b=>b.remove())}
+  function card(){
+    let until=0;try{until=+localStorage.getItem(KEY)||0}catch(e){}
+    if($('a2hs')||(Date.now()<until&&!force))return;
+    const el=document.createElement('div');el.id='a2hs';el.setAttribute('role','note');
+    el.innerHTML=`<img src="crm-icon-180.png" alt="" width="36" height="36"><p><b>Install the CRM on your phone</b>Opens with one tap, like an app, and works without a connection.</p>
+      <button type="button" class="btn go a2ok">Install</button><button type="button" class="a2x" aria-label="Close the notice" title="Close">×</button>`;
+    el.querySelector('.a2ok').onclick=sheet;
+    el.querySelector('.a2x').onclick=()=>{try{localStorage.setItem(KEY,String(Date.now()+14*864e5))}catch(e){}el.remove();document.body.classList.remove('com-a2hs')};
+    document.body.appendChild(el);document.body.classList.add('com-a2hs')}
+  function buttons(){
+    const spots=[$('gate')&&!$('gate').hidden?$('gate'):null,document.querySelector('.top .copy')].filter(Boolean);
+    for(const a of spots)if(!a.querySelector('.a2btn')){
+      const b=document.createElement('button');b.type='button';b.className='btn sm a2btn';b.textContent='📲 Install app';b.onclick=sheet;
+      a.classList.contains('copy')?a.prepend(b):a.appendChild(b)}}
+  let obs=null;
+  function show(){const go=()=>{card();buttons();if(!obs){obs=new MutationObserver(buttons);obs.observe(document.body,{childList:true,subtree:true})}};
+    document.body?go():document.addEventListener('DOMContentLoaded',go)}
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show()});
+  window.addEventListener('appinstalled',()=>{ask=null;done()});
+  if(ios)show();
+})();
 })();
 
 </script>
