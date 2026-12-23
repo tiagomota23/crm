@@ -905,7 +905,7 @@ async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();i
 
 /* ---------- the phone's online function (Todoist and Claude); it checks the session itself ---------- */
 if(REMOTE){
-  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/crm':'crm','/api/assist':'assist','/api/reply':'reply'};
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/crm':'crm','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone'};
   const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
   REMOTE.api=async(path,body)=>{
     const route=ONLINE[path];if(!route)return base(path,body);
@@ -1055,20 +1055,20 @@ function newTask(parent){
 }
 
 /* ---------- Inbox ---------- */
-async function loadInbox(){if(REMOTE)return pasteReply();
-  const r=await api('/api/inbox');if(!r.ok)return toast(r.message,true);IN=r.data;inList();inCard()}
+async function loadInbox(){if(REMOTE)$('infetch').hidden=true;   /* the Mac reads email and WhatsApp */
+  const r=await api('/api/inbox');if(!r.ok){if(REMOTE&&!IN){$('inlist').innerHTML=`<p class="empty pad">${esc(r.message)}</p>`;pasteReply()}return toast(r.message,true)}IN=r.data;inList();inCard()}
 const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
 function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
   const bad=[['email','Email'],['whatsapp','WhatsApp'],['cloud','Cloud findings'],['plaud','Plaud check']].filter(([k])=>s[k]&&s[k].error).map(([k,n])=>`<span class="err">${n}: ${esc(s[k].error)}</span>`);
-  $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?'Read '+esc(fmt(ts))+' '+esc(ts.slice(11)):'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
+  $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?(REMOTE?'Read by the Mac ':'Read ')+esc(fmt(ts))+' '+esc(ts.slice(11)):REMOTE?'The Mac has not sent the inbox yet.':'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
 function inList(){
   if(!IN)return;inStatus();const r=inRows();let L;
-  $('inlist').innerHTML=(r.length?'':`<p class="empty pad">${IN.items.length?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
+  $('inlist').innerHTML=(r.length?'':`<p class="empty pad">${IN.items.length||REMOTE?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
    return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
 }
 function inCard(){
-  if(REMOTE||!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
-  if(!i)return put('incard','<p class="empty">Pick a message.</p>');
+  if(!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
+  if(!i)return REMOTE?pasteReply():put('incard','<p class="empty">Pick a message.</p>');
   const talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
   put('incard',`${backBtn('inbox','Inbox')}<h2>${esc(i.subject||i.name)}</h2><p class="meta">${esc([chan[i.channel],i.name,i.address].filter(Boolean).join(' · '))}${i.contact?` · <a href="#c-${esc(i.contact)}">Open in CRM</a>`:''}${i.link?` · <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open the original</a>`:''}</p>
    <div class="f"><button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button></div>
@@ -1078,17 +1078,18 @@ function inCard(){
   if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
   askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
 }
-/* the phone has no messages (they stay on the Mac): paste one, get a reply to copy */
-const PR={who:'',msg:'',how:'',text:'',note:'',busy:false};
+/* on the phone, for a message that is not in the list: paste it, get a reply to copy */
+const PR={open:false,who:'',msg:'',how:'',text:'',note:'',busy:false};
 function pasteReply(){
-  [$('pane-inbox').querySelector('.tools'),$('instat'),$('incard')].forEach(e=>e.hidden=true);
-  $('inlist').innerHTML=`<div class="form pad12"><h3>Reply to a message</h3>
+  if(inSel&&IN&&IN.items.some(i=>i.id===inSel))return;
+  $('incard').innerHTML=`<details id="pbox" ${PR.open?'open':''}><summary>Reply to a message that is not in the list</summary><div class="form">
    <div class="f"><label>From (optional)<input id="pw" list="pwl" value="${esc(PR.who)}" placeholder="Name in the CRM"></label></div><datalist id="pwl">${D?D.contacts.map(c=>`<option value="${esc(c.name)}">`).join(''):''}</datalist>
    <div class="f"><label>Message<textarea id="pm" class="tall" placeholder="Paste the message or the last few">${esc(PR.msg)}</textarea></label></div>
    <div class="f"><label>How to answer (optional)<input id="ph" value="${esc(PR.how)}" placeholder="e.g. yes, but in January"></label></div>
    <div class="f"><button type="button" class="btn go" id="pgo" ${PR.busy?'disabled':''}>${PR.busy?'Writing…':PR.text?'Suggest again':'Suggest reply'}</button></div>
    ${PR.text?`<textarea id="pt" class="tall" aria-label="Suggested reply">${esc(PR.text)}</textarea>${PR.note?`<p class="src m0">Check: ${esc(PR.note)}</p>`:''}<div class="f"><button type="button" class="btn" id="pcopy">Copy</button></div>`:''}
-   <p class="src m0">Nothing is sent from here. Reading email and WhatsApp stays on the Mac; what the cloud check finds shows on each contact's card.</p></div>`;
+   <p class="src m0">Nothing is sent from here.</p></div></details>`;
+  $('pbox').ontoggle=()=>{PR.open=$('pbox').open};
   [['pw','who'],['pm','msg'],['ph','how'],['pt','text']].forEach(([i,k])=>{if($(i))$(i).oninput=()=>{PR[k]=$(i).value}});
   $('pgo').onclick=async()=>{if(!PR.msg.trim())return toast('Paste the message first.',true);const c=D&&D.contacts.find(x=>fold(x.name)===fold(PR.who.trim()));
     if(PR.who.trim()&&!c)return toast('No contact has that name. Pick one from the list or leave it empty.',true);
