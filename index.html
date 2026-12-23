@@ -45,6 +45,22 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn.sm{height:26px;padding:0 8px;font-size:12px}
 .btn:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+/* tabs and the split panes of Contacts, Inbox and Tasks (23/12/2026) */
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px}.tabs button{height:34px;border:0;border-radius:6px;background:none;padding:0 12px;cursor:pointer;color:var(--mute);font-size:14px;font-weight:500}
+.tabs button:hover{background:var(--hover)}.tabs button.on{background:var(--sel);color:var(--sky);font-weight:600}
+.pane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;padding:14px max(2vw,16px);min-height:70vh}
+.plist,.pdet{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 80px)}
+.plist{display:flex;flex-direction:column;overflow:hidden}.plist>.scr{overflow:auto;flex:1}.pdet{overflow:auto;padding:16px 20px}.pdet h2{margin:0 0 4px}.pdet select{max-width:100%}.pdet .lnk{text-align:left}.pdet a{overflow-wrap:anywhere}
+.row.ct,.hd.ct{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 120px}.row.tk2,.hd.tk2{grid-template-columns:minmax(0,1fr) 72px}.hd.ct,.hd.tk2{padding:6px 12px}
+.row.in{grid-template-columns:minmax(0,1fr) 90px}.row.in .mi{grid-column:1/-1}
+.nm.wrap{white-space:normal}.nm.wrap small{display:block;margin:0}.hd .r{text-align:right}
+.pstat{padding:6px 12px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
+.ask{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);display:grid;gap:8px;margin:10px 0}.ask p{white-space:pre-line}
+.chg{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.chg input{flex:none;width:16px;height:16px;padding:0;margin:3px 0 0}.chg span{overflow-wrap:anywhere}.chg small{display:block;color:var(--mute);font-size:12px;white-space:pre-line}.chg.ok b{color:var(--mute)}.chg small.err{color:var(--pink)}
+.bub{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 40px 8px 0}.bub.me{margin:0 0 8px 40px;background:var(--sel)}.bub p{margin:2px 0 0;white-space:pre-line;overflow-wrap:anywhere;font-size:14px}
+@media(max-width:820px){.pane{grid-template-columns:1fr;padding:8px}.plist,.pdet{max-height:none}.pane.open .plist{display:none}.pane:not(.open) .pdet{order:-1}}
+@media(max-width:600px){.top{gap:8px}.tabs{width:100%}.tabs button{flex:1;padding:0 6px}.row.ct,.hd.ct{grid-template-columns:minmax(0,1fr) 110px}.row.ct .ty:nth-child(2),.hd.ct span:nth-child(2){display:none}.pdet{padding:12px 14px}}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;padding:14px max(2vw,16px);min-height:70vh}
 #card{order:1}#side{order:2}
 #side,#card{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 80px)}
@@ -149,6 +165,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 <div id="app" hidden>
   <header class="top">
     <h1>Network CRM</h1>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-crm" class="on" aria-selected="true">CRM</button>
+      <button type="button" role="tab" id="tab-contacts" aria-selected="false">Contacts</button>
+      <button type="button" role="tab" id="tab-inbox" aria-selected="false">Inbox</button>
+      <button type="button" role="tab" id="tab-tasks" aria-selected="false">Tasks</button>
+    </nav>
     <div class="stats" id="stats"></div>
   </header>
   <main id="main">
@@ -169,6 +191,28 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
     </div>
     <div id="card"><p class="empty">Pick a contact.</p></div>
   </main>
+  <div class="pane" id="pane-contacts" hidden>
+    <div class="plist"><div class="tools"><input type="search" id="ctq" placeholder="Search name, company, email, phone, notes" aria-label="Search contacts">
+      <select id="ctmiss" aria-label="Missing details"><option value="">All details</option><option value="phone">No phone</option><option value="email">No email</option><option value="company">No company</option><option value="linkedin">No LinkedIn</option></select>
+      <select id="ctst" aria-label="Status"><option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived</option><option value="">Any status</option></select></div>
+      <div class="scr" id="ctlist"></div></div>
+    <div class="pdet" id="ctcard"></div>
+  </div>
+  <div class="pane" id="pane-inbox" hidden>
+    <div class="plist"><div class="tools"><input type="search" id="inq" placeholder="Search messages" aria-label="Search messages">
+      <select id="inview" aria-label="Show"><option value="reply">Needs a reply</option><option value="found">Found by the cloud check</option><option value="all">Everything</option><option value="done">Done</option></select>
+      <button class="btn go" id="infetch" type="button">Fetch</button></div>
+      <div class="pstat" id="instat"></div><div class="scr" id="inlist"></div></div>
+    <div class="pdet" id="incard"></div>
+  </div>
+  <div class="pane" id="pane-tasks" hidden>
+    <div class="plist"><div class="tools"><input type="search" id="tkq" placeholder="Search tasks" aria-label="Search tasks">
+      <select id="tkprj" aria-label="Project"><option value="">All projects</option></select>
+      <select id="tkwhen" aria-label="When"><option value="all">Any date</option><option value="late">Overdue</option><option value="today">Today and overdue</option><option value="week">Next 7 days</option></select>
+      <button class="btn" id="tknew" type="button">New task</button></div>
+      <div class="scr" id="tklist"></div></div>
+    <div class="pdet" id="tkcard"></div>
+  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vname" hidden><header><b id="vname"></b><button type="button" class="btn sm" id="vx">Close</button></header><div id="vbody"></div></div>
@@ -455,7 +499,7 @@ async function refresh(){
   const groups=[...new Set(D.contacts.map(c=>c.group).filter(Boolean))].sort();
   const pj=firstRead?MEET:$('prj').value;firstRead=false;$('prj').innerHTML='<option value="">All projects</option>'+`<option value="${MEET}"${pj===MEET?' selected':''}>Meetings</option>`+(D.project_names||[]).map(x=>`<option${x===pj?' selected':''}>${esc(x)}</option>`).join('');
   const g=$('grp').value;$('grp').innerHTML='<option value="">All types</option>'+groups.map(x=>`<option${x===g?' selected':''}>${esc(x)}</option>`).join('');
-  stats();render();if(mode!=='new')card(sel);return true;
+  stats();render();if(mode!=='new')card(sel);frontData();return true;
 }
 async function write(args,okMsg){
   if(busy)return false;busy=true;document.querySelectorAll('#card .btn').forEach(b=>b.disabled=true);
@@ -642,6 +686,7 @@ function card(k){
    <div class="kpi"><span>Frequency</span><b>${c.frequency?'every '+esc(c.frequency)+' months':'not tracked'}</b></div></div>
   ${career?`<section class="car"><details><summary>Career${c.linkedin?' · LinkedIn':''}</summary>${career}</details></section>`:''}
 
+  <section id="crmask"></section>
   ${(c.suggestions||[]).length?`<section class="sugs"><h3>Suggested actions <small>${c.suggestions.length}</small></h3><ul class="items">${c.suggestions.map(sg=>li(sg.interaction_date,`<b>${esc(sg.title)}</b>${sg.description?`<br>${esc(sg.description)}`:''}<br><span class="src">from the ${esc(sg.interaction_kind||'interaction')} of ${esc(fmt(sg.interaction_date))}${sg.due?' · suggested due '+esc(fmt(sg.due)):''}</span>`,`<span class="acts"><button type="button" class="btn sm go" data-sacc="${esc(sg.id)}">Accept…</button><button type="button" class="btn sm" data-sdis="${esc(sg.id)}">Dismiss</button></span>`)).join('')}</ul></section>`:''}
   <section><h3>Next actions <small>${open.length}</small><button type="button" class="btn sm" id="propbtn">+ Propose follow-up</button></h3>${nextList(open.sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')),act)}</section>
   <section><h3>Interactions <small>${c.meetings.length+c.email_history.length+c.history.length+c.upcoming.filter(u=>!u.interaction).length}</small><button type="button" class="btn sm" id="logbtn">+ Log contact</button></h3>${interList([
@@ -654,7 +699,7 @@ function card(k){
    ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src mt4b8">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
    <div class="f"><textarea id="nt" placeholder="New note (it feeds the summary)" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn go" id="ngo">Add note</button></div>
    <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`,`<span class="acts"><button type="button" class="btn sm" data-nedit="${esc(n.id)}">Edit</button><button type="button" class="btn sm" data-nrm="${esc(n.id)}">Remove</button></span>`),'No notes.')}</details></details></section>`;
-  bindCard(c,pend);$('card').scrollTop=0;
+  bindCard(c,pend);askBox($('crmask'),'contact',c.key,'e.g. log a call today about the new role, and remind me in two weeks');$('card').scrollTop=0;
 }
 function bindCard(c,pend){
   const k=c.key,v=id=>$(id).value.trim();
@@ -812,7 +857,7 @@ function newContact(){
     const before=new Set(D.contacts.map(c=>c.key));
     if(await write([...a,'--',v('nn')])){const n=D.contacts.find(c=>!before.has(c.key));if(n)location.hash='c-'+n.key}};
 }
-function route(){const h=decodeURIComponent(location.hash.slice(1));if(D)card(h.startsWith('c-')?h.slice(2):null)}
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(D)tabTo(h,false);if(D)card(h.startsWith('c-')?h.slice(2):null)}
 
 async function start(){
   if(REMOTE&&!await REMOTE.ready())return;
@@ -828,8 +873,212 @@ $('late').addEventListener('click',()=>{onlyLate=!onlyLate;$('late').classList.t
 $('refresh').addEventListener('click',()=>refresh().then(ok=>ok&&toast('Up to date with crm.db.')));
 $('add').addEventListener('click',newContact);
 /* changes made elsewhere (the Network CRM session, the CLI) show up when the window comes back, and every 5 minutes */
-const fresh=()=>{if(!D||busy||mode==='new'||Date.now()-lastRead<5000)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#card')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;lastRead=Date.now();refresh()};
+const fresh=()=>{if(!D||busy||mode==='new'||Date.now()-lastRead<5000)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#card,.ask')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;lastRead=Date.now();refresh()};
 window.addEventListener('focus',fresh);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&fresh());setInterval(fresh,300000);
+/* Tabs: CRM (the page as it was), Contacts, Inbox, Tasks (Tiago, 23/12/2026). Inserted into crm.html's own script block
+   by hub/front.py page_source(), so it shares $ esc api write toast modal D. Presentation only: every change goes
+   through /api/crm (hub crm commands) or /api/task (Action Hub inbox proposals). "Ask Claude" only proposes. */
+const TABS=['crm','contacts','inbox','tasks'];
+let TAB='crm',TK=null,IN=null,ctSel=null,inSel=null,tkSel=null,fetching=false,dirty=false;
+const ASK={},RE={};   /* what each Claude box holds, by scope and id, so a re-render never loses it */
+const chan={email:'Email',whatsapp:'WhatsApp',plaud:'Plaud',cloud:'Cloud check'};
+const txt=v=>fold(v).trim().split(/\s+/).filter(Boolean);
+const macOnly=t=>`<p class="empty pad">${t} opens on the Mac only: it is not part of the online copy.</p>`;
+
+function tabTo(t,push){
+  TAB=TABS.includes(t)?t:'crm';
+  TABS.forEach(x=>{const p=x==='crm'?$('main'):$('pane-'+x);p.hidden=x!==TAB;const b=$('tab-'+x);b.classList.toggle('on',x===TAB);b.setAttribute('aria-selected',x===TAB)});
+  $('stats').hidden=TAB!=='crm';
+  if(push)history.replaceState(null,'',TAB==='crm'?location.pathname+location.search+(sel?'#c-'+sel:''):'#'+TAB);
+  if(TAB==='contacts'){ctList();ctCard()}
+  if(TAB==='tasks')TK?(tkList(),tkCard()):loadTasks();
+  if(TAB==='inbox')IN?(inList(),inCard()):loadInbox();
+}
+const pane=(t,on)=>$('pane-'+t).classList.toggle('open',on);
+const backBtn=(t,label)=>`<button type="button" class="btn back" data-back="${t}">← ${label}</button>`;
+function put(id,html){const el=$(id);el.innerHTML=html;el.scrollTop=0;dirty=false;const b=el.querySelector('[data-back]');
+  if(b)b.onclick=()=>{const t=b.dataset.back;if(t==='contacts')ctSel=null;if(t==='inbox')inSel=null;if(t==='tasks')tkSel=null;pane(t,false);({contacts:ctList,inbox:inList,tasks:tkList})[t]()}}
+document.addEventListener('input',e=>{if(e.target.closest('.pdet')&&!e.target.closest('.ask'))dirty=true});
+async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();if(TAB==='contacts')ctCard();return true}return false}
+
+/* ---------- Ask Claude ---------- */
+function askBox(host,scope,id,hint){
+  if(!host||REMOTE)return;const k=scope+':'+(id??''),s=ASK[k]=ASK[k]||{text:'',busy:false,res:null,err:null};
+  const draw=()=>{
+    if(!host.isConnected)return;
+    const r=s.res;
+    host.innerHTML=`<div class="ask"><label class="src">Ask Claude<textarea class="mid" placeholder="${esc(hint)}">${esc(s.text)}</textarea></label>
+     <div class="f"><button type="button" class="btn go" ${s.busy?'disabled':''}>${s.busy?'Thinking…':'Ask'}</button></div>
+     ${s.err?`<p class="err m0">${esc(s.err)}</p>`:''}
+     ${r?`<p class="lead">${esc(r.answer)}</p>${r.changes.map((c,i)=>`<label class="chg${c.done?' ok':''}"><input type="checkbox" data-i="${i}" ${c.done||c.off?'':'checked'} ${c.done||s.busy?'disabled':''}><span><b>${esc(c.label)}</b>${c.detail.map(d=>`<small>${esc(d)}</small>`).join('')}${c.done?`<small>${esc(c.done)}</small>`:''}${c.err?`<small class="err">${esc(c.err)}</small>`:''}</span></label>`).join('')}
+      ${r.unusable?`<p class="src m0">${r.unusable} more proposed change${r.unusable>1?'s were':' was'} incomplete and left out.</p>`:''}
+      ${r.changes.some(c=>!c.done)?`<div class="f"><button type="button" class="btn go" data-apply ${s.busy?'disabled':''}>Apply selected</button><button type="button" class="btn" data-clear>Discard</button></div>`:''}`:''}</div>`;
+    const t=host.querySelector('textarea'),go=host.querySelector('.btn.go');
+    t.oninput=()=>{s.text=t.value};
+    t.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();go.click()}};
+    go.onclick=async()=>{if(s.busy)return;if(!s.text.trim())return toast('Write what you want first.',true);
+      s.busy=true;s.err=null;s.res=null;draw();const a=await api('/api/assist',{scope,id:id??null,text:s.text});s.busy=false;
+      if(a.ok)s.res=a.data;else s.err=a.message;redraw(k)};
+    host.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>{r.changes[+x.dataset.i].off=!x.checked});
+    const c=host.querySelector('[data-clear]');if(c)c.onclick=()=>{s.res=null;draw()};
+    const ap=host.querySelector('[data-apply]');if(ap)ap.onclick=async()=>{const todo=r.changes.filter(x=>!x.done&&!x.off);
+      if(!todo.length)return toast('Nothing is selected.',true);s.busy=true;draw();let crm=false,task=false;
+      for(const x of todo){const a=x.type==='crm'?await api('/api/crm',{args:x.args}):await api('/api/task',x.body);
+        x.err=a.ok?null:a.message;if(a.ok){x.done=x.type==='crm'?'Saved in the CRM.':a.message;x.type==='crm'?crm=true:task=true}}
+      s.busy=false;if(todo.every(x=>x.done))s.text='';
+      if(crm)await refresh();if(task||TK)await loadTasks();redraw(k)};
+  };
+  s.draw=draw;draw();
+}
+/* the box may have been rendered again while Claude was answering: draw the one now on the page */
+function redraw(k){const s=ASK[k];if(s&&s.draw)s.draw()}
+
+/* ---------- Contacts: the address book; same crm.db, same commands ---------- */
+const MISS={phone:c=>!c.phones.length,email:c=>!c.emails.length,company:c=>!c.company,linkedin:c=>!(c.linkedin_urls||[]).length};
+function ctRows(){const q=txt($('ctq').value),m=$('ctmiss').value,st=$('ctst').value;
+  return D.contacts.filter(c=>(!st||c.status===st)&&(!m||MISS[m](c))&&q.every(w=>c._h.includes(w))).sort((a,b)=>a.name.localeCompare(b.name,'pt'))}
+function ctList(){
+  if(!D)return;const r=ctRows();let L;
+  $('ctlist').innerHTML=`<div class="hd ct"><span>Name <span class="n">${r.length}</span></span><span>Email</span><span>Phone</span></div>`+(r.length?'':'<p class="empty pad">No contact matches.</p>')+
+   r.map(c=>{const l=fold(c.name).charAt(0).toUpperCase();const h=l!==L?`<div class="gh">${esc(l)}</div>`:'';L=l;
+    return h+`<button type="button" class="row ct ${c.key===ctSel?'sel':''}" data-k="${esc(c.key)}"><span class="nm">${esc(c.name)}${c.company?`<small>${esc(c.company)}</small>`:''}</span><span class="ty">${esc(c.emails[0]||'')}</span><span class="ty">${esc(c.phones[0]||'')}</span></button>`}).join('');
+}
+function ctCard(){
+  const c=D&&D.contacts.find(x=>x.key===ctSel);pane('contacts',!!c);
+  if(!c){put('ctcard','<p class="empty">Pick a contact, or ask Claude about all of them.</p><section id="ctask"></section>');return askBox($('ctask'),'contacts',null,'e.g. who in payments have I not met since the summer?')}
+  const pf=c.preferred||{},ro=!!REMOTE;
+  put('ctcard',`${backBtn('contacts','All contacts')}<h2>${esc(c.name)}</h2><p class="meta">${esc([c.role,c.company].filter(Boolean).join(' · '))} <a href="#c-${esc(c.key)}">Open in CRM</a></p>
+   ${ro?`${[...c.emails,...c.phones].map(x=>`<p class="m0">${esc(x)}</p>`).join('')}`:`<section id="ctask"></section>
+   <section><h3>Details</h3><div class="form">${groupList()}
+    <div class="f"><label>Name<input id="xn" value="${esc(c.name)}"></label><label>Type<input id="xg" list="groups" value="${esc(c.group||'')}"></label></div>
+    <div class="f"><label>Every (months)<input id="xf" type="number" min="1" step="1" value="${esc(c.frequency??'')}"></label><label>Status<select id="xs">${opts(['active','paused','archived'],c.status)}</select></label><button type="button" class="btn go" id="xgo">Save</button></div>
+    <div class="f"><label>Company<input id="xc" value="${esc(c.company||'')}"></label><label>Role<input id="xr" value="${esc(c.role||'')}"></label><button type="button" class="btn" id="xcgo">Change company</button></div></div></section>
+   <section><h3>Emails and phones</h3>${detRows('Emails','email',c.emails,pf.email,true)}<div class="f"><input id="xe" type="email" placeholder="Add an email" aria-label="Add an email"><button type="button" class="btn" id="xego">Add</button></div>
+    ${detRows('Phones','phone',c.phones,pf.phone,true)}<div class="f"><input id="xp" type="tel" placeholder="Add a phone" aria-label="Add a phone"><button type="button" class="btn" id="xpgo">Add</button></div></section>
+   <section><h3>New note</h3><div class="f"><textarea id="xt" placeholder="Context or an open idea" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn" id="xtgo">Add note</button></div></section>`}`);
+  if(ro)return;const k=c.key,v=id=>$(id).value.trim();
+  askBox($('ctask'),'contact',k,'e.g. log a call today about the new role, and remind me in two weeks');
+  $('xgo').onclick=()=>{const a=['set'];if(v('xn')&&v('xn')!==c.name)a.push('--name='+v('xn'));if(v('xg')!==(c.group||''))a.push('--group='+v('xg'));if(v('xf')&&Number(v('xf'))!==c.frequency)a.push('--freq='+v('xf'));if(v('xs')!==c.status)a.push('--status='+v('xs'));
+    if(a.length===1)return toast('Nothing changed.');crmWrite([...a,'--',k])};
+  $('xcgo').onclick=()=>{if(!v('xc'))return toast('Type the company.',true);if(v('xc')===(c.company||'')&&v('xr')===(c.role||''))return toast('Nothing changed.');crmWrite(['company',...(v('xr')?['--role='+v('xr')]:[]),'--',k,v('xc')])};
+  $('xego').onclick=()=>v('xe')&&crmWrite(['email','--',k,v('xe')]);$('xpgo').onclick=()=>v('xp')&&crmWrite(['phone','--',k,v('xp')]);
+  $('xtgo').onclick=()=>v('xt')?crmWrite(['note','--',k,v('xt')],'Note added.'):toast('Write the note first.',true);
+  $('ctcard').querySelectorAll('[data-prefer]').forEach(b=>b.onclick=()=>{const [kd,x]=b.dataset.prefer.split(/\|(.*)/s);crmWrite(['prefer','--',k,kd,x])});
+  $('ctcard').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const [kd,x]=b.dataset.remove.split(/\|(.*)/s);if(confirm(`Remove ${x} from ${c.name}?`))crmWrite(['remove','--',k,kd,x],'Removed.')});
+}
+
+/* ---------- Tasks ---------- */
+const linkName=(u,n)=>{let h='';try{h=new URL(u).hostname.replace(/^www\./,'')}catch(e){}return (h==='mail.google.com'?'Email':h||'Link')+' '+(n+1)};
+const pname=k=>{const p=TK&&TK.projects.find(x=>x[0]===k);return p?p[1]:k||''};
+const who=k=>{const c=D&&D.contacts.find(x=>x.key===k);return c?c.name:k||''};
+const waitingOf=t=>TK.waiting.filter(w=>String(w.action_id||'').replace('#','')===String(t.id));
+const doneOnWay=t=>waitingOf(t).some(w=>w.op==='close'||w.op==='drop');
+async function loadTasks(){
+  if(REMOTE){$('tklist').innerHTML=macOnly('Tasks');return}
+  const r=await api('/api/tasks');if(!r.ok){toast(r.message,true);return}
+  TK=r.data;const p=$('tkprj').value,used=new Set(TK.tasks.map(t=>t.project));
+  $('tkprj').innerHTML='<option value="">All projects</option>'+opts(TK.projects.filter(x=>used.has(x[0])||[...used].some(u=>u.startsWith(x[0]+'/'))),p);
+  tkList();if(!dirty)tkCard();
+}
+function tkRows(){const q=txt($('tkq').value),p=$('tkprj').value,w=$('tkwhen').value,t0=today();
+  return TK.tasks.filter(t=>(!p||t.project===p||t.project.startsWith(p+'/'))&&(w==='all'||!!t.due&&(w==='late'?t.due.slice(0,10)<t0:w==='today'?t.due.slice(0,10)<=t0:days(t0,t.due)<=7))&&q.every(x=>fold([t.title,t.description,who(t.person),pname(t.project)].join(' ')).includes(x)))}
+function tkList(){
+  if(!TK)return;const r=tkRows(),t0=today();let L;
+  const head=t=>!t.due?(t.master?'Cases with steps':'No date'):t.due.slice(0,10)<t0?'Overdue':t.due.slice(0,10)===t0?'Today':days(t0,t.due)<=7?'Next 7 days':'Later';
+  const fresh=TK.waiting.filter(w=>w.op==='new');
+  $('tklist').innerHTML=`<div class="hd tk2"><span>Task <span class="n">${r.length}</span></span><span class="r">Due</span></div>`+
+   (TK.failed.length?`<div class="gh">Not applied</div>${TK.failed.map(f=>`<p class="empty pad"><b>${esc(f.title||'Task '+(f.action_id||''))}</b><br>${f.status==='review'?'Waiting for your decision in the Action Hub review list.':esc(f.reason||'The hub rejected it.')}</p>`).join('')}`:'')+
+   (fresh.length?`<div class="gh">On the way to Todoist</div>${fresh.map(f=>`<p class="empty pad">${esc(f.title)}${f.due?' · '+esc(fmt(f.due)):''}</p>`).join('')}`:'')+
+   (r.length?'':'<p class="empty pad">No task matches.</p>')+
+   r.map(t=>{const h=head(t),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const w=waitingOf(t);
+    return g+`<button type="button" class="row tk2 ${t.id===tkSel?'sel':''}" data-k="${t.id}"><span class="nm wrap${doneOnWay(t)?' x':''}">${esc(t.title)}<small>${esc([pname(t.project),who(t.person)].filter(Boolean).join(' · '))}${w.length?' · change on the way':''}</small></span><span class="dt tk${t.due&&t.due.slice(0,10)<t0?' od':''}">${t.due?esc(fmts(t.due)):''}</span></button>`}).join('');
+}
+async function taskSend(body){const r=await api('/api/task',body);toast(r.message,!r.ok);if(r.ok){dirty=false;await loadTasks();tkCard()}return r.ok}
+function tkCard(){
+  if(REMOTE||!TK)return;const t=TK.tasks.find(x=>x.id===tkSel);pane('tasks',!!t);
+  if(!t){put('tkcard','<p class="empty">Pick a task, or ask Claude about all of them.</p><section id="tkask"></section>');return askBox($('tkask'),'tasks',null,'e.g. move everything overdue in Network to 4 January')}
+  const lk=f=>t.locked.includes(f)?'disabled title="You set this in Todoist: change it there"':'',steps=TK.tasks.filter(x=>x.parent===t.id),up=TK.tasks.find(x=>x.id===t.parent),d=(t.due||'').split(' ');
+  put('tkcard',`${backBtn('tasks','All tasks')}<h2>${esc(t.title)}</h2>
+   <p class="meta">${esc(pname(t.project))}${t.person?` · <a href="#c-${esc(t.person)}">${esc(who(t.person))}</a>`:''}${t.status!=='open'?' · '+esc(t.status):''}${t.recurring?' · '+esc(t.recurring):''}${t.todoist&&/^[\w-]+$/.test(t.todoist)?` · <a href="https://app.todoist.com/app/task/${esc(t.todoist)}" target="_blank" rel="noopener">Todoist</a>`:''}</p>
+   ${waitingOf(t).length?`<p class="now"><b>On the way:</b> a change to this task is waiting for the Action Hub.</p>`:''}
+   <div class="f"><button type="button" class="btn go" id="tdone">Mark done</button><button type="button" class="btn" id="tdrop">Drop</button></div>
+   <section id="tkask"></section>
+   <section><h3>Edit</h3><div class="form">
+    <div class="f"><label>Title<input id="tt" value="${esc(t.title)}" ${lk('title')}></label></div>
+    <div class="f">${t.master?'':`<label>Due<input id="td" type="date" value="${esc(d[0])}" ${lk('due')}></label><label>Time (optional)<input id="th" type="time" value="${esc(d[1]||'')}" ${lk('due')}></label>`}<label>Project<select id="tp" ${lk('project')}>${opts(TK.projects,t.project)}</select></label></div>
+    <div class="f"><label>Description<textarea id="tx" class="tall" ${lk('description')}>${esc(t.description)}</textarea></label></div>
+    <div class="f"><button type="button" class="btn go" id="tsave">Save</button></div>
+    <p class="src m0">Saved changes go to the Action Hub, which updates Todoist within about 15 minutes while the Mac is on.${t.locked.length?' Greyed fields were set by you in Todoist.':''}</p></div></section>
+   ${up?`<section><h3>Part of</h3><button type="button" class="lnk" data-t="${up.id}">${esc(up.title)}</button></section>`:''}
+   ${t.master||steps.length?`<section><h3>Steps <small>${steps.length}</small><button type="button" class="btn sm" id="tstep">+ Step</button></h3><ul class="items">${steps.map(s=>li(s.due,`<button type="button" class="lnk" data-t="${s.id}">${esc(s.title)}</button>`)).join('')}</ul></section>`:''}
+   ${t.links.length?`<section><h3>Links</h3>${t.links.map((u,n)=>`<p class="m0"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(linkName(u,n))}</a></p>`).join('')}</section>`:''}`);
+  askBox($('tkask'),'task',t.id,'e.g. push this two weeks and add that Pedro prefers a call');
+  $('tdone').onclick=()=>taskSend({op:'close',action_id:t.id});
+  $('tdrop').onclick=()=>{modal('Drop · '+t.title,'<div class="form mt10"><div class="f"><label>Why (optional)<input id="twhy"></label></div><div class="f"><button type="button" class="btn go" id="twgo">Drop task</button></div></div>');$('twhy').focus();
+    $('twgo').onclick=async()=>{if(await taskSend({op:'drop',action_id:t.id,reason:$('twhy').value.trim()||null}))closeModal()}};
+  $('tsave').onclick=()=>{const b={op:'update',action_id:t.id,title:$('tt').value.trim(),description:$('tx').value.trim(),project:$('tp').value};
+    if(b.description===t.description.trim())delete b.description;
+    if($('td'))b.due=$('td').value+($('td').value&&$('th').value?' '+$('th').value:'');taskSend(b)};
+  $('tkcard').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tkSel=+b.dataset.t;tkList();tkCard()});
+  if($('tstep'))$('tstep').onclick=()=>newTask(t);
+}
+function newTask(parent){
+  if(!TK)return;modal(parent?'New step · '+parent.title:'New task',`<div class="form mt10"><div class="f"><label>Title<input id="qt" placeholder="pay …, book …, ask …"></label></div>
+   <div class="f"><label>Due<input id="qd" type="date"></label><label>Project<select id="qp">${opts(TK.projects,parent?parent.project:$('tkprj').value||'personal')}</select></label></div>
+   <div class="f"><textarea id="qx" placeholder="What is expected, context" aria-label="Description"></textarea></div><div class="f"><button type="button" class="btn go" id="qgo">Add task</button></div></div>`);
+  $('qt').focus();$('qgo').onclick=async()=>{const b={op:'new',title:$('qt').value.trim(),due:$('qd').value,project:$('qp').value,description:$('qx').value.trim()};
+    if(parent){b.parent=parent.id;if(parent.person)b.person=parent.person}if(await taskSend(b))closeModal()};
+}
+
+/* ---------- Inbox ---------- */
+async function loadInbox(){if(REMOTE){$('inlist').innerHTML=macOnly('The inbox');return}
+  const r=await api('/api/inbox');if(!r.ok)return toast(r.message,true);IN=r.data;inList();inCard()}
+const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
+function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
+  const bad=[['email','Email'],['whatsapp','WhatsApp'],['cloud','Cloud findings'],['plaud','Plaud check']].filter(([k])=>s[k]&&s[k].error).map(([k,n])=>`<span class="err">${n}: ${esc(s[k].error)}</span>`);
+  $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?'Read '+esc(fmt(ts))+' '+esc(ts.slice(11)):'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
+function inList(){
+  if(!IN)return;inStatus();const r=inRows();let L;
+  $('inlist').innerHTML=(r.length?'':`<p class="empty pad">${IN.items.length?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
+   return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
+}
+function inCard(){
+  if(REMOTE||!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
+  if(!i)return put('incard','<p class="empty">Pick a message.</p>');
+  const talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
+  put('incard',`${backBtn('inbox','Inbox')}<h2>${esc(i.subject||i.name)}</h2><p class="meta">${esc([chan[i.channel],i.name,i.address].filter(Boolean).join(' · '))}${i.contact?` · <a href="#c-${esc(i.contact)}">Open in CRM</a>`:''}${i.link?` · <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open the original</a>`:''}</p>
+   <div class="f"><button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button></div>
+   <section class="talk">${i.messages.map(m=>`<div class="bub${m.me?' me':''}"><span class="src">${m.me?'You':esc(i.name)} · ${esc(fmt(m.at))} ${esc(m.at.slice(11))}</span><p>${esc(m.text||'(no text)')}</p></div>`).join('')}</section>
+   ${talk?'<section id="reply"></section>':'<p class="src">Found by the cloud check. The Network CRM session files it.</p>'}<section id="inask"></section>`);
+  $('idone').onclick=async()=>{const r=await api('/api/inbox/done',{id:i.id,done:!i.done});toast(r.message,!r.ok);if(r.ok){if(!i.done)inSel=null;loadInbox()}};
+  if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
+  askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
+}
+function replyBox(i,re){
+  const el=$('reply');if(!el||inSel!==i.id)return;
+  el.innerHTML=`<h3>Reply</h3><div class="form"><div class="f"><input id="rh" placeholder="How to answer (optional), e.g. yes, but in January" aria-label="How to answer" value="${esc(re.how)}"><button type="button" class="btn go" id="rgo" ${re.busy?'disabled':''}>${re.busy?'Writing…':re.text?'Suggest again':'Suggest reply'}</button></div>
+   ${re.text?`<textarea id="rt" class="tall" aria-label="Suggested reply">${esc(re.text)}</textarea>${re.note?`<p class="src m0">Check: ${esc(re.note)}</p>`:''}<div class="f"><button type="button" class="btn" id="rcopy">Copy</button><button type="button" class="btn" id="ropen">Copy and open ${i.channel==='email'?'Gmail':'WhatsApp'}</button></div><p class="src m0">Nothing is sent from here: paste it and send it yourself.</p>`:''}</div>`;
+  $('rh').oninput=()=>{re.how=$('rh').value};if($('rt'))$('rt').oninput=()=>{re.text=$('rt').value};
+  $('rgo').onclick=async()=>{const again=!!re.text;re.busy=true;replyBox(i,re);const r=await api('/api/reply',{id:i.id,text:re.how,again});re.busy=false;if(r.ok){re.text=r.data.reply;re.note=r.data.note}else toast(r.message,true);replyBox(i,re)};
+  const copy=async()=>{try{await navigator.clipboard.writeText(re.text);return true}catch(e){toast('Could not copy: select the text and copy it.',true);return false}};
+  if($('rcopy'))$('rcopy').onclick=async()=>{if(await copy())toast('Copied.')};
+  if($('ropen'))$('ropen').onclick=async()=>{const n=String(i.address).replace(/\D/g,''),u=i.channel==='email'?i.link:n?'whatsapp://send?phone='+n:null;if(!await copy())return;if(!u)return toast('Copied. No direct link for this chat: open it yourself.');
+    if(i.channel==='email')window.open(u,'_blank','noopener');else location.href=u;toast('Copied: paste it in the chat.')};
+}
+
+/* ---------- wiring ---------- */
+TABS.forEach(t=>$('tab-'+t).onclick=()=>tabTo(t,true));
+$('ctlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){ctSel=r.dataset.k;ctList();ctCard()}});
+$('tklist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){tkSel=+r.dataset.k;tkList();tkCard()}});
+$('inlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){inSel=r.dataset.k;inList();inCard()}});
+$('ctq').oninput=ctList;$('ctmiss').onchange=ctList;$('ctst').onchange=ctList;
+$('tkq').oninput=tkList;$('tkprj').onchange=tkList;$('tkwhen').onchange=tkList;$('tknew').onclick=()=>newTask(null);
+$('inq').oninput=()=>IN&&inList();$('inview').onchange=()=>IN&&inList();
+$('infetch').onclick=async()=>{if(REMOTE||fetching)return;fetching=true;$('infetch').disabled=true;IN=IN||{items:[],status:{}};inStatus();
+  const r=await api('/api/fetch',{go:true});fetching=false;$('infetch').disabled=false;if(r.ok){IN=r.data;inList();if(!inSel||!IN.items.some(x=>x.id===inSel))inCard()}else{toast(r.message,true);inStatus()}};
+/* after every re-read of crm.db: lists follow, an open form or Claude answer stays */
+function frontData(){ctList();if(TAB==='tasks'&&!REMOTE)loadTasks()}
+
 start();
 }
 </script>
