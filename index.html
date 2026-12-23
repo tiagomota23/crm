@@ -82,6 +82,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;p
 .hd .sb[aria-sort=ascending] i,.hd .sb[aria-sort=descending] i{opacity:1;color:var(--sky)}
 .hd .n{font-weight:400;text-transform:none;letter-spacing:0;margin-left:4px}
 .gh{padding:3px 12px;font-size:11px;font-weight:600;color:var(--mute);background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.04em}
+.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 #card{padding:18px 22px}
 #card h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 2px}
 .meta{color:var(--mute);margin:0 0 6px;font-size:14px}
@@ -877,13 +878,14 @@ const fresh=()=>{if(!D||busy||mode==='new'||Date.now()-lastRead<5000)return;cons
 window.addEventListener('focus',fresh);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&fresh());setInterval(fresh,300000);
 /* Tabs: CRM (the page as it was), Contacts, Inbox, Tasks (Tiago, 23/12/2026). Inserted into crm.html's own script block
    by hub/front.py page_source(), so it shares $ esc api write toast modal D. Presentation only: every change goes
-   through /api/crm (hub crm commands) or /api/task (Action Hub inbox proposals). "Ask Claude" only proposes. */
+   through /api/crm (hub crm commands) or /api/task (Action Hub inbox proposals). "Ask Claude" only proposes.
+   On the phone (REMOTE) the same calls go to the online function supabase/functions/app: contact logs and notes join
+   the queue the Mac files, replies come from a pasted message, and tasks (once switched on) are live in Todoist. */
 const TABS=['crm','contacts','inbox','tasks'];
 let TAB='crm',TK=null,IN=null,ctSel=null,inSel=null,tkSel=null,fetching=false,dirty=false;
 const ASK={},RE={};   /* what each Claude box holds, by scope and id, so a re-render never loses it */
 const chan={email:'Email',whatsapp:'WhatsApp',plaud:'Plaud',cloud:'Cloud check'};
 const txt=v=>fold(v).trim().split(/\s+/).filter(Boolean);
-const macOnly=t=>`<p class="empty pad">${t} opens on the Mac only: it is not part of the online copy.</p>`;
 
 function tabTo(t,push){
   TAB=TABS.includes(t)?t:'crm';
@@ -901,9 +903,24 @@ function put(id,html){const el=$(id);el.innerHTML=html;el.scrollTop=0;dirty=fals
 document.addEventListener('input',e=>{if(e.target.closest('.pdet')&&!e.target.closest('.ask'))dirty=true});
 async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();if(TAB==='contacts')ctCard();return true}return false}
 
+/* ---------- the phone's online function (Todoist and Claude); it checks the session itself ---------- */
+if(REMOTE){
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/crm':'crm','/api/assist':'assist','/api/reply':'reply'};
+  const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
+  REMOTE.api=async(path,body)=>{
+    const route=ONLINE[path];if(!route)return base(path,body);
+    let s=session();if(!s||Date.now()>s.exp-60000){await base('/api/export');s=session()}   /* reading the copy renews the session */
+    if(!s||Date.now()>s.exp)return {ok:false,data:null,message:'No connection, or your session ended.'};
+    let r,d=null;
+    try{r=await fetch(C.url+'/functions/v1/app',{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+s.access,'Content-Type':'application/json'},body:JSON.stringify({...body,route})})}
+    catch(e){return {ok:false,data:null,message:route==='task'||route==='crm'?'No answer. Check whether it was saved before trying again.':'No connection.'}}   /* a change is never repeated by itself */
+    try{d=await r.json()}catch(e){}
+    return {ok:r.ok,data:d,message:(d&&d.message)||(r.ok?'':r.status===404?'This part is not online yet.':'The online function answered '+r.status+'.')}};
+}
+
 /* ---------- Ask Claude ---------- */
 function askBox(host,scope,id,hint){
-  if(!host||REMOTE)return;const k=scope+':'+(id??''),s=ASK[k]=ASK[k]||{text:'',busy:false,res:null,err:null};
+  if(!host)return;const k=scope+':'+(id??''),s=ASK[k]=ASK[k]||{text:'',busy:false,res:null,err:null};
   const draw=()=>{
     if(!host.isConnected)return;
     const r=s.res;
@@ -923,8 +940,8 @@ function askBox(host,scope,id,hint){
     const c=host.querySelector('[data-clear]');if(c)c.onclick=()=>{s.res=null;draw()};
     const ap=host.querySelector('[data-apply]');if(ap)ap.onclick=async()=>{const todo=r.changes.filter(x=>!x.done&&!x.off);
       if(!todo.length)return toast('Nothing is selected.',true);s.busy=true;draw();let crm=false,task=false;
-      for(const x of todo){const a=x.type==='crm'?await api('/api/crm',{args:x.args}):await api('/api/task',x.body);
-        x.err=a.ok?null:a.message;if(a.ok){x.done=x.type==='crm'?'Saved in the CRM.':a.message;x.type==='crm'?crm=true:task=true}}
+      for(const x of todo){const a=x.type==='crm'?await api('/api/crm',REMOTE?x.body:{args:x.args}):await api('/api/task',x.body);
+        x.err=a.ok?null:a.message;if(a.ok){x.done=x.type==='crm'&&!REMOTE?'Saved in the CRM.':a.message;x.type==='crm'?crm=true:task=true}}
       s.busy=false;if(todo.every(x=>x.done))s.text='';
       if(crm)await refresh();if(task||TK)await loadTasks();redraw(k)};
   };
@@ -948,7 +965,7 @@ function ctCard(){
   if(!c){put('ctcard','<p class="empty">Pick a contact, or ask Claude about all of them.</p><section id="ctask"></section>');return askBox($('ctask'),'contacts',null,'e.g. who in payments have I not met since the summer?')}
   const pf=c.preferred||{},ro=!!REMOTE;
   put('ctcard',`${backBtn('contacts','All contacts')}<h2>${esc(c.name)}</h2><p class="meta">${esc([c.role,c.company].filter(Boolean).join(' · '))} <a href="#c-${esc(c.key)}">Open in CRM</a></p>
-   ${ro?`${[...c.emails,...c.phones].map(x=>`<p class="m0">${esc(x)}</p>`).join('')}`:`<section id="ctask"></section>
+   ${ro?`${[...c.emails,...c.phones].map(x=>`<p class="m0">${esc(x)}</p>`).join('')}<section id="ctask"></section>`:`<section id="ctask"></section>
    <section><h3>Details</h3><div class="form">${groupList()}
     <div class="f"><label>Name<input id="xn" value="${esc(c.name)}"></label><label>Type<input id="xg" list="groups" value="${esc(c.group||'')}"></label></div>
     <div class="f"><label>Every (months)<input id="xf" type="number" min="1" step="1" value="${esc(c.frequency??'')}"></label><label>Status<select id="xs">${opts(['active','paused','archived'],c.status)}</select></label><button type="button" class="btn go" id="xgo">Save</button></div>
@@ -956,8 +973,8 @@ function ctCard(){
    <section><h3>Emails and phones</h3>${detRows('Emails','email',c.emails,pf.email,true)}<div class="f"><input id="xe" type="email" placeholder="Add an email" aria-label="Add an email"><button type="button" class="btn" id="xego">Add</button></div>
     ${detRows('Phones','phone',c.phones,pf.phone,true)}<div class="f"><input id="xp" type="tel" placeholder="Add a phone" aria-label="Add a phone"><button type="button" class="btn" id="xpgo">Add</button></div></section>
    <section><h3>New note</h3><div class="f"><textarea id="xt" placeholder="Context or an open idea" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn" id="xtgo">Add note</button></div></section>`}`);
-  if(ro)return;const k=c.key,v=id=>$(id).value.trim();
-  askBox($('ctask'),'contact',k,'e.g. log a call today about the new role, and remind me in two weeks');
+  const k=c.key,v=id=>$(id).value.trim();
+  askBox($('ctask'),'contact',k,'e.g. log a call today about the new role, and remind me in two weeks');if(ro)return;
   $('xgo').onclick=()=>{const a=['set'];if(v('xn')&&v('xn')!==c.name)a.push('--name='+v('xn'));if(v('xg')!==(c.group||''))a.push('--group='+v('xg'));if(v('xf')&&Number(v('xf'))!==c.frequency)a.push('--freq='+v('xf'));if(v('xs')!==c.status)a.push('--status='+v('xs'));
     if(a.length===1)return toast('Nothing changed.');crmWrite([...a,'--',k])};
   $('xcgo').onclick=()=>{if(!v('xc'))return toast('Type the company.',true);if(v('xc')===(c.company||'')&&v('xr')===(c.role||''))return toast('Nothing changed.');crmWrite(['company',...(v('xr')?['--role='+v('xr')]:[]),'--',k,v('xc')])};
@@ -973,65 +990,72 @@ const pname=k=>{const p=TK&&TK.projects.find(x=>x[0]===k);return p?p[1]:k||''};
 const who=k=>{const c=D&&D.contacts.find(x=>x.key===k);return c?c.name:k||''};
 const waitingOf=t=>TK.waiting.filter(w=>String(w.action_id||'').replace('#','')===String(t.id));
 const doneOnWay=t=>waitingOf(t).some(w=>w.op==='close'||w.op==='drop');
+const tkReady=on=>{$('tkcard').hidden=!on;$('pane-tasks').querySelector('.tools').hidden=!on};   /* nothing to search or add while tasks cannot be read */
 async function loadTasks(){
-  if(REMOTE){$('tklist').innerHTML=macOnly('Tasks');return}
-  const r=await api('/api/tasks');if(!r.ok){toast(r.message,true);return}
-  TK=r.data;const p=$('tkprj').value,used=new Set(TK.tasks.map(t=>t.project));
+  const r=await api('/api/tasks');if(!r.ok){if(!TK){tkReady(false);$('tklist').innerHTML=`<p class="empty pad">${esc(r.message)}</p>`;return}return toast(r.message,true)}
+  TK=r.data;tkReady(true);if(REMOTE&&D){const by={};D.contacts.forEach(c=>(c.actions||[]).forEach(a=>{if(a.todoist)by[a.todoist]=c.key}));TK.tasks.forEach(t=>t.person=by[t.id]||null)}const p=$('tkprj').value,used=new Set(TK.tasks.map(t=>t.project));
   $('tkprj').innerHTML='<option value="">All projects</option>'+opts(TK.projects.filter(x=>used.has(x[0])||[...used].some(u=>u.startsWith(x[0]+'/'))),p);
   tkList();if(!dirty)tkCard();
 }
+const tkId=k=>(TK.tasks.find(t=>String(t.id)===k)||{}).id??null;   /* hub ids are numbers, Todoist's are text */
+const tkRank=k=>{const i=TK.projects.findIndex(x=>x[0]===k);return i<0?1e6:i};
+const tkDay=(t,t0)=>!t.due?(t.master?'9m':'9n'):t.due.slice(0,10)<t0?'0':t.due.slice(0,10);
+/* by day, then by project in Todoist's order (Tiago, 23/12/2026); overdue first, no date last */
 function tkRows(){const q=txt($('tkq').value),p=$('tkprj').value,w=$('tkwhen').value,t0=today();
-  return TK.tasks.filter(t=>(!p||t.project===p||t.project.startsWith(p+'/'))&&(w==='all'||!!t.due&&(w==='late'?t.due.slice(0,10)<t0:w==='today'?t.due.slice(0,10)<=t0:days(t0,t.due)<=7))&&q.every(x=>fold([t.title,t.description,who(t.person),pname(t.project)].join(' ')).includes(x)))}
+  return TK.tasks.filter(t=>(!p||t.project===p||t.project.startsWith(p+'/'))&&(w==='all'||!!t.due&&(w==='late'?t.due.slice(0,10)<t0:w==='today'?t.due.slice(0,10)<=t0:days(t0,t.due)<=7))&&q.every(x=>fold([t.title,t.description,who(t.person),pname(t.project)].join(' ')).includes(x)))
+   .map((t,n)=>({t,n,d:tkDay(t,t0),r:tkRank(t.project)})).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.r-b.r||(a.t.due||'').localeCompare(b.t.due||'')||a.n-b.n).map(x=>x.t)}
+const dayName=s=>pd(s).toLocaleDateString('en-GB',{weekday:'long'});
 function tkList(){
-  if(!TK)return;const r=tkRows(),t0=today();let L;
-  const head=t=>!t.due?(t.master?'Cases with steps':'No date'):t.due.slice(0,10)<t0?'Overdue':t.due.slice(0,10)===t0?'Today':days(t0,t.due)<=7?'Next 7 days':'Later';
+  if(!TK)return;const r=tkRows(),t0=today();let L,P;
+  const head=d=>d==='0'?'Overdue':d==='9m'?'Cases with steps':d==='9n'?'No date':(d===t0?'Today · ':days(t0,d)===1?'Tomorrow · ':'')+dayName(d)+' '+fmts(d);
+  const pfull=k=>{const i=k.lastIndexOf('/'),up=i>0?pname(k.slice(0,i)):'';return (up&&up!==k.slice(0,i)?up+' / ':'')+pname(k)};
   const fresh=TK.waiting.filter(w=>w.op==='new');
   $('tklist').innerHTML=`<div class="hd tk2"><span>Task <span class="n">${r.length}</span></span><span class="r">Due</span></div>`+
    (TK.failed.length?`<div class="gh">Not applied</div>${TK.failed.map(f=>`<p class="empty pad"><b>${esc(f.title||'Task '+(f.action_id||''))}</b><br>${f.status==='review'?'Waiting for your decision in the Action Hub review list.':esc(f.reason||'The hub rejected it.')}</p>`).join('')}`:'')+
    (fresh.length?`<div class="gh">On the way to Todoist</div>${fresh.map(f=>`<p class="empty pad">${esc(f.title)}${f.due?' · '+esc(fmt(f.due)):''}</p>`).join('')}`:'')+
    (r.length?'':'<p class="empty pad">No task matches.</p>')+
-   r.map(t=>{const h=head(t),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const w=waitingOf(t);
-    return g+`<button type="button" class="row tk2 ${t.id===tkSel?'sel':''}" data-k="${t.id}"><span class="nm wrap${doneOnWay(t)?' x':''}">${esc(t.title)}<small>${esc([pname(t.project),who(t.person)].filter(Boolean).join(' · '))}${w.length?' · change on the way':''}</small></span><span class="dt tk${t.due&&t.due.slice(0,10)<t0?' od':''}">${t.due?esc(fmts(t.due)):''}</span></button>`}).join('');
+   r.map(t=>{const d=tkDay(t,t0),nd=d!==L,np=nd||t.project!==P;L=d;P=t.project;const w=waitingOf(t),late=d==='0',sub=[who(t.person),w.length?'change on the way':''].filter(Boolean).join(' · ');
+    return (nd?`<div class="gh day">${esc(head(d))}</div>`:'')+(np?`<div class="gp">${esc(pfull(t.project||''))}</div>`:'')+`<button type="button" class="row tk2 ${t.id===tkSel?'sel':''}" data-k="${esc(t.id)}"><span class="nm wrap${doneOnWay(t)?' x':''}">${esc(t.title)}${sub?`<small>${esc(sub)}</small>`:''}</span><span class="dt tk${late?' od':''}">${late?esc(fmts(t.due)):esc((t.due||'').slice(11,16))}</span></button>`}).join('');
 }
 async function taskSend(body){const r=await api('/api/task',body);toast(r.message,!r.ok);if(r.ok){dirty=false;await loadTasks();tkCard()}return r.ok}
 function tkCard(){
-  if(REMOTE||!TK)return;const t=TK.tasks.find(x=>x.id===tkSel);pane('tasks',!!t);
+  if(!TK)return;const t=TK.tasks.find(x=>x.id===tkSel);pane('tasks',!!t);
   if(!t){put('tkcard','<p class="empty">Pick a task, or ask Claude about all of them.</p><section id="tkask"></section>');return askBox($('tkask'),'tasks',null,'e.g. move everything overdue in Network to 4 January')}
   const lk=f=>t.locked.includes(f)?'disabled title="You set this in Todoist: change it there"':'',steps=TK.tasks.filter(x=>x.parent===t.id),up=TK.tasks.find(x=>x.id===t.parent),d=(t.due||'').split(' ');
   put('tkcard',`${backBtn('tasks','All tasks')}<h2>${esc(t.title)}</h2>
    <p class="meta">${esc(pname(t.project))}${t.person?` · <a href="#c-${esc(t.person)}">${esc(who(t.person))}</a>`:''}${t.status!=='open'?' · '+esc(t.status):''}${t.recurring?' · '+esc(t.recurring):''}${t.todoist&&/^[\w-]+$/.test(t.todoist)?` · <a href="https://app.todoist.com/app/task/${esc(t.todoist)}" target="_blank" rel="noopener">Todoist</a>`:''}</p>
    ${waitingOf(t).length?`<p class="now"><b>On the way:</b> a change to this task is waiting for the Action Hub.</p>`:''}
-   <div class="f"><button type="button" class="btn go" id="tdone">Mark done</button><button type="button" class="btn" id="tdrop">Drop</button></div>
+   <div class="f"><button type="button" class="btn go" id="tdone">Mark done</button>${REMOTE?'':'<button type="button" class="btn" id="tdrop">Drop</button>'}</div>
    <section id="tkask"></section>
    <section><h3>Edit</h3><div class="form">
     <div class="f"><label>Title<input id="tt" value="${esc(t.title)}" ${lk('title')}></label></div>
     <div class="f">${t.master?'':`<label>Due<input id="td" type="date" value="${esc(d[0])}" ${lk('due')}></label><label>Time (optional)<input id="th" type="time" value="${esc(d[1]||'')}" ${lk('due')}></label>`}<label>Project<select id="tp" ${lk('project')}>${opts(TK.projects,t.project)}</select></label></div>
     <div class="f"><label>Description<textarea id="tx" class="tall" ${lk('description')}>${esc(t.description)}</textarea></label></div>
     <div class="f"><button type="button" class="btn go" id="tsave">Save</button></div>
-    <p class="src m0">Saved changes go to the Action Hub, which updates Todoist within about 15 minutes while the Mac is on.${t.locked.length?' Greyed fields were set by you in Todoist.':''}</p></div></section>
+    <p class="src m0">${REMOTE?'Changes go straight to Todoist.':'Saved changes go to the Action Hub, which updates Todoist within about 15 minutes while the Mac is on.'}${t.locked.length?(REMOTE?' It repeats: change its date in Todoist.':' Greyed fields were set by you in Todoist.'):''}</p></div></section>
    ${up?`<section><h3>Part of</h3><button type="button" class="lnk" data-t="${up.id}">${esc(up.title)}</button></section>`:''}
    ${t.master||steps.length?`<section><h3>Steps <small>${steps.length}</small><button type="button" class="btn sm" id="tstep">+ Step</button></h3><ul class="items">${steps.map(s=>li(s.due,`<button type="button" class="lnk" data-t="${s.id}">${esc(s.title)}</button>`)).join('')}</ul></section>`:''}
    ${t.links.length?`<section><h3>Links</h3>${t.links.map((u,n)=>`<p class="m0"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(linkName(u,n))}</a></p>`).join('')}</section>`:''}`);
   askBox($('tkask'),'task',t.id,'e.g. push this two weeks and add that Pedro prefers a call');
   $('tdone').onclick=()=>taskSend({op:'close',action_id:t.id});
-  $('tdrop').onclick=()=>{modal('Drop · '+t.title,'<div class="form mt10"><div class="f"><label>Why (optional)<input id="twhy"></label></div><div class="f"><button type="button" class="btn go" id="twgo">Drop task</button></div></div>');$('twhy').focus();
+  if($('tdrop'))$('tdrop').onclick=()=>{modal('Drop · '+t.title,'<div class="form mt10"><div class="f"><label>Why (optional)<input id="twhy"></label></div><div class="f"><button type="button" class="btn go" id="twgo">Drop task</button></div></div>');$('twhy').focus();
     $('twgo').onclick=async()=>{if(await taskSend({op:'drop',action_id:t.id,reason:$('twhy').value.trim()||null}))closeModal()}};
   $('tsave').onclick=()=>{const b={op:'update',action_id:t.id,title:$('tt').value.trim(),description:$('tx').value.trim(),project:$('tp').value};
     if(b.description===t.description.trim())delete b.description;
     if($('td'))b.due=$('td').value+($('td').value&&$('th').value?' '+$('th').value:'');taskSend(b)};
-  $('tkcard').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tkSel=+b.dataset.t;tkList();tkCard()});
+  $('tkcard').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tkSel=tkId(b.dataset.t);tkList();tkCard()});
   if($('tstep'))$('tstep').onclick=()=>newTask(t);
 }
 function newTask(parent){
   if(!TK)return;modal(parent?'New step · '+parent.title:'New task',`<div class="form mt10"><div class="f"><label>Title<input id="qt" placeholder="pay …, book …, ask …"></label></div>
-   <div class="f"><label>Due<input id="qd" type="date"></label><label>Project<select id="qp">${opts(TK.projects,parent?parent.project:$('tkprj').value||'personal')}</select></label></div>
+   <div class="f"><label>Due<input id="qd" type="date"></label><label>Project<select id="qp">${opts(TK.projects,parent?parent.project:$('tkprj').value||(TK.projects.find(p=>p[1]==='Personal')||[''])[0])}</select></label></div>
    <div class="f"><textarea id="qx" placeholder="What is expected, context" aria-label="Description"></textarea></div><div class="f"><button type="button" class="btn go" id="qgo">Add task</button></div></div>`);
   $('qt').focus();$('qgo').onclick=async()=>{const b={op:'new',title:$('qt').value.trim(),due:$('qd').value,project:$('qp').value,description:$('qx').value.trim()};
     if(parent){b.parent=parent.id;if(parent.person)b.person=parent.person}if(await taskSend(b))closeModal()};
 }
 
 /* ---------- Inbox ---------- */
-async function loadInbox(){if(REMOTE){$('inlist').innerHTML=macOnly('The inbox');return}
+async function loadInbox(){if(REMOTE)return pasteReply();
   const r=await api('/api/inbox');if(!r.ok)return toast(r.message,true);IN=r.data;inList();inCard()}
 const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
 function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
@@ -1054,6 +1078,24 @@ function inCard(){
   if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
   askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
 }
+/* the phone has no messages (they stay on the Mac): paste one, get a reply to copy */
+const PR={who:'',msg:'',how:'',text:'',note:'',busy:false};
+function pasteReply(){
+  [$('pane-inbox').querySelector('.tools'),$('instat'),$('incard')].forEach(e=>e.hidden=true);
+  $('inlist').innerHTML=`<div class="form pad12"><h3>Reply to a message</h3>
+   <div class="f"><label>From (optional)<input id="pw" list="pwl" value="${esc(PR.who)}" placeholder="Name in the CRM"></label></div><datalist id="pwl">${D?D.contacts.map(c=>`<option value="${esc(c.name)}">`).join(''):''}</datalist>
+   <div class="f"><label>Message<textarea id="pm" class="tall" placeholder="Paste the message or the last few">${esc(PR.msg)}</textarea></label></div>
+   <div class="f"><label>How to answer (optional)<input id="ph" value="${esc(PR.how)}" placeholder="e.g. yes, but in January"></label></div>
+   <div class="f"><button type="button" class="btn go" id="pgo" ${PR.busy?'disabled':''}>${PR.busy?'Writing…':PR.text?'Suggest again':'Suggest reply'}</button></div>
+   ${PR.text?`<textarea id="pt" class="tall" aria-label="Suggested reply">${esc(PR.text)}</textarea>${PR.note?`<p class="src m0">Check: ${esc(PR.note)}</p>`:''}<div class="f"><button type="button" class="btn" id="pcopy">Copy</button></div>`:''}
+   <p class="src m0">Nothing is sent from here. Reading email and WhatsApp stays on the Mac; what the cloud check finds shows on each contact's card.</p></div>`;
+  [['pw','who'],['pm','msg'],['ph','how'],['pt','text']].forEach(([i,k])=>{if($(i))$(i).oninput=()=>{PR[k]=$(i).value}});
+  $('pgo').onclick=async()=>{if(!PR.msg.trim())return toast('Paste the message first.',true);const c=D&&D.contacts.find(x=>fold(x.name)===fold(PR.who.trim()));
+    if(PR.who.trim()&&!c)return toast('No contact has that name. Pick one from the list or leave it empty.',true);
+    PR.busy=true;pasteReply();const r=await api('/api/reply',{message:PR.msg,contact:c?c.key:null,text:PR.how});PR.busy=false;
+    if(r.ok){PR.text=r.data.reply;PR.note=r.data.note}else toast(r.message,true);pasteReply()};
+  if($('pcopy'))$('pcopy').onclick=async()=>{try{await navigator.clipboard.writeText(PR.text);toast('Copied.')}catch(e){toast('Could not copy: select the text and copy it.',true)}};
+}
 function replyBox(i,re){
   const el=$('reply');if(!el||inSel!==i.id)return;
   el.innerHTML=`<h3>Reply</h3><div class="form"><div class="f"><input id="rh" placeholder="How to answer (optional), e.g. yes, but in January" aria-label="How to answer" value="${esc(re.how)}"><button type="button" class="btn go" id="rgo" ${re.busy?'disabled':''}>${re.busy?'Writing…':re.text?'Suggest again':'Suggest reply'}</button></div>
@@ -1069,7 +1111,7 @@ function replyBox(i,re){
 /* ---------- wiring ---------- */
 TABS.forEach(t=>$('tab-'+t).onclick=()=>tabTo(t,true));
 $('ctlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){ctSel=r.dataset.k;ctList();ctCard()}});
-$('tklist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){tkSel=+r.dataset.k;tkList();tkCard()}});
+$('tklist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){tkSel=tkId(r.dataset.k);tkList();tkCard()}});
 $('inlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){inSel=r.dataset.k;inList();inCard()}});
 $('ctq').oninput=ctList;$('ctmiss').onchange=ctList;$('ctst').onchange=ctList;
 $('tkq').oninput=tkList;$('tkprj').onchange=tkList;$('tkwhen').onchange=tkList;$('tknew').onclick=()=>newTask(null);
@@ -1077,7 +1119,7 @@ $('inq').oninput=()=>IN&&inList();$('inview').onchange=()=>IN&&inList();
 $('infetch').onclick=async()=>{if(REMOTE||fetching)return;fetching=true;$('infetch').disabled=true;IN=IN||{items:[],status:{}};inStatus();
   const r=await api('/api/fetch',{go:true});fetching=false;$('infetch').disabled=false;if(r.ok){IN=r.data;inList();if(!inSel||!IN.items.some(x=>x.id===inSel))inCard()}else{toast(r.message,true);inStatus()}};
 /* after every re-read of crm.db: lists follow, an open form or Claude answer stays */
-function frontData(){ctList();if(TAB==='tasks'&&!REMOTE)loadTasks()}
+function frontData(){ctList();if(TAB==='tasks')loadTasks()}
 
 start();
 }

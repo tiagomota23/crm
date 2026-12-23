@@ -1,5 +1,5 @@
 /* Network CRM phone app: offline shell. Built by hub/crm_publish.py; do not edit by hand. */
-const CACHE='crm-b081ba2c40b1',SHELL=['./','index.html','manifest.webmanifest','crm-icon-180.png','crm-icon-512.png'];
+const CACHE='crm-d98a77ca8b65',SHELL=['./','index.html','manifest.webmanifest','crm-icon-180.png','crm-icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
   .then(()=>self.clients.claim()))});
