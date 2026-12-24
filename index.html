@@ -82,7 +82,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;p
 .hd .sb[aria-sort=ascending] i,.hd .sb[aria-sort=descending] i{opacity:1;color:var(--sky)}
 .hd .n{font-weight:400;text-transform:none;letter-spacing:0;margin-left:4px}
 .gh{padding:3px 12px;font-size:11px;font-weight:600;color:var(--mute);background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.04em}
-.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
+.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}html.phone [data-void],html.phone .sugs .acts,html.phone label:has(>.filein){display:none}.edq{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}.edq.conflict,.edq.held,.edq.refused{border-color:var(--pink)}.edq .vs p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 #card{padding:18px 22px}
 #card h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 2px}
 .meta{color:var(--mute);margin:0 0 6px;font-size:14px}
@@ -527,7 +527,7 @@ function stats(){
   const acts=a.reduce((n,c)=>n+c.actions.filter(x=>!['done','dropped'].includes(x.status)).length,0);
   const sugN=a.reduce((n,c)=>n+(c.suggestions||[]).length,0);
   $('stats').innerHTML=`<div class="stat"><b>${a.length}</b><span>contacts</span></div><div class="stat hot"><b>${late}</b><span>overdue</span></div><div class="stat"><b>${soon}</b><span>due in 30 days</span></div><div class="stat"><b>${acts}</b><span>open actions</span></div>${sugN?`<button type="button" class="stat sug${onlySug?' on':''}" id="sugstat" title="Show only the contacts with suggested actions" aria-pressed="${onlySug}"><b>${sugN}</b><span>to decide</span></button>`:''}`;
-  const ss=$('sugstat');if(ss)ss.onclick=()=>{onlySug=!onlySug;render()};
+  editStat();const ss=$('sugstat');if(ss)ss.onclick=()=>{onlySug=!onlySug;render()};
 }
 /* sorting by name goes by last name and groups by its first letter; by type groups by type (Tiago, 09/12/2026) */
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -687,6 +687,7 @@ function card(k){
    <div class="kpi"><span>Frequency</span><b>${c.frequency?'every '+esc(c.frequency)+' months':'not tracked'}</b></div></div>
   ${career?`<section class="car"><details><summary>Career${c.linkedin?' · LinkedIn':''}</summary>${career}</details></section>`:''}
 
+  <section id="edbox" hidden></section>
   <section id="crmask"></section>
   ${(c.suggestions||[]).length?`<section class="sugs"><h3>Suggested actions <small>${c.suggestions.length}</small></h3><ul class="items">${c.suggestions.map(sg=>li(sg.interaction_date,`<b>${esc(sg.title)}</b>${sg.description?`<br>${esc(sg.description)}`:''}<br><span class="src">from the ${esc(sg.interaction_kind||'interaction')} of ${esc(fmt(sg.interaction_date))}${sg.due?' · suggested due '+esc(fmt(sg.due)):''}</span>`,`<span class="acts"><button type="button" class="btn sm go" data-sacc="${esc(sg.id)}">Accept…</button><button type="button" class="btn sm" data-sdis="${esc(sg.id)}">Dismiss</button></span>`)).join('')}</ul></section>`:''}
   <section><h3>Next actions <small>${open.length}</small><button type="button" class="btn sm" id="propbtn">+ Propose follow-up</button></h3>${nextList(open.sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')),act)}</section>
@@ -700,7 +701,7 @@ function card(k){
    ${prof.length?`<ul class="bul">${prof.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="src mt4b8">Summary written from the notes and interactions${c.profile?' · '+esc(fmt(c.profile.at)):''}</p>`:''}
    <div class="f"><textarea id="nt" placeholder="New note (it feeds the summary)" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn go" id="ngo">Add note</button></div>
    <details><summary>Source notes (${c.notes.length+c.email_notes.length})</summary>${list([...c.notes,...c.email_notes],n=>li(n.at,`${esc(n.text)}<br><span class="src">${esc(n.source||'')}</span>`,`<span class="acts"><button type="button" class="btn sm" data-nedit="${esc(n.id)}">Edit</button><button type="button" class="btn sm" data-nrm="${esc(n.id)}">Remove</button></span>`),'No notes.')}</details></details></section>`;
-  bindCard(c,pend);askBox($('crmask'),'contact',c.key,'e.g. log a call today about the new role, and remind me in two weeks');$('card').scrollTop=0;
+  bindCard(c,pend);editBox($('edbox'),c.key);askBox($('crmask'),'contact',c.key,'e.g. log a call today about the new role, and remind me in two weeks');$('card').scrollTop=0;
 }
 function bindCard(c,pend){
   const k=c.key,v=id=>$(id).value.trim();
@@ -814,8 +815,8 @@ function download(blob,name){const u=URL.createObjectURL(blob);urls.push(u);cons
 function modal(title,html){$('viewer').classList.add('sm');$('vname').textContent=title;$('vbody').innerHTML=html;$('viewer').hidden=false;$('vbody').scrollTop=0}
 function closeModal(){$('vx').click()}
 async function openEntry(c,ref){
-  const isNote=ref[0]==='n',id=Number(ref.slice(1));
-  const m=isNote?c.history.find(h=>h.note===id):allInter(c).find(x=>x.id===id);if(!m)return;
+  const isNote=ref[0]==='n',id=isNote?Number(ref.slice(1)):ref.slice(1);
+  const m=isNote?c.history.find(h=>h.note===id):allInter(c).find(x=>String(x.id)===id);if(!m)return;
   const date=isNote?m.date:m.date,kind=m.kind+(isNote?' · from email':'');
   $('viewer').classList.remove('sm');$('vname').textContent=`${c.name} · ${kind} · ${fmt(date)}`;
   const size=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
@@ -876,11 +877,107 @@ $('add').addEventListener('click',newContact);
 /* changes made elsewhere (the Network CRM session, the CLI) show up when the window comes back, and every 5 minutes */
 const fresh=()=>{if(!D||busy||mode==='new'||Date.now()-lastRead<5000)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#card,.ask')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;lastRead=Date.now();refresh()};
 window.addEventListener('focus',fresh);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&fresh());setInterval(fresh,300000);
+/* CRM edits on the phone (Tiago, 23/12/2026). Plain functions, no page access; tests/edits_test.js runs them.
+   An edit is a `hub crm` command (args) plus the values the phone showed for what it overwrites (expect), as
+   hub/crm_replay.py asks. build() makes one; overlay() shows the ones the Mac has not written yet on top of the copy.
+   A row made offline is called ref:<uuid of the edit that made it>. */
+const EDITS=(()=>{
+  const parse=args=>{const i=args.indexOf('--'),o={};args.slice(1,i<0?undefined:i).forEach(a=>{const m=a.match(/^--([a-z]+)(?:=([\s\S]*))?$/);if(m)o[m[1]]=m[2]===undefined?true:m[2]});return {cmd:args[0],o,pos:i<0?[]:args.slice(i+1)}};
+  const inter=c=>{const t=[...c.meetings,...c.email_history];return [...t,...t.flatMap(m=>m.folded||[])]};
+  const byInter=(D,id)=>{for(const c of D.contacts){const m=inter(c).find(x=>String(x.id)===String(id));if(m)return [c,m]}return [null,null]};
+  const isRef=x=>String(x).startsWith('ref:');
+  /* the pending meeting the command will act on: the latest date, then the newest */
+  const pending=c=>c.meetings.filter(m=>m.status==='pending').sort((a,b)=>b.date.localeCompare(a.date)||(isRef(b.id)-isRef(a.id))||(isRef(a.id)?0:b.id-a.id))[0]||null;
+  const target=(D,p)=>{
+    if(p.cmd==='summary')return byInter(D,p.pos[0]);
+    if(p.cmd==='points')return p.o.interaction?byInter(D,p.o.interaction):[D.contacts.find(c=>c.key===p.o.contact)||null,null];
+    return [p.cmd==='add'?null:D.contacts.find(c=>c.key===p.pos[0])||null,null]};
+  const points=(c,p)=>(c.upcoming||[]).find(u=>p.o.interaction?String(u.interaction)===p.o.interaction:u.date===p.o.date);
+  const nextOf=m=>m.next||m.next_closed||null;
+  const ALLOWED=['add','log','plan','note','email','phone','alias','summary','set','company','confirm','move','cancel','prefer','remove','points'];
+
+  function build(D,args){
+    let p=parse(args);if(!ALLOWED.includes(p.cmd))return {error:'That is done on the Mac.'};
+    const [c,m]=target(D,p),e={};
+    if(p.cmd!=='add'&&!c)return {error:'That entry is no longer here.'};
+    if(p.cmd==='summary'){                      /* only what he changed: closed next steps and the rest stay as they are */
+      const same={summary:v=>v.trim()===(m.summary||'').trim(),next:v=>v.trim()===(m.next||'').trim(),kind:v=>v===m.kind};
+      args=args.filter(a=>{const x=a.match(/^--(summary|next|kind)=([\s\S]*)$/);return !x||!same[x[1]](x[2])});p=parse(args);
+      if(!Object.keys(p.o).length)return {error:'Nothing changed.'};
+      if('summary' in p.o)e.summary=m.summary??null;if('next' in p.o)e.next_steps=nextOf(m);if('kind' in p.o)e.kind=m.kind;
+    }
+    if(p.cmd==='set')[['name','name','name'],['group','group_name','group'],['freq','frequency_months','frequency'],['status','status','status']].forEach(([o,f,k])=>{if(o in p.o)e[f]=c[k]??null});
+    if(p.cmd==='company'){e.company=c.company??null;e.role=c.role??null}
+    if(['confirm','move','cancel'].includes(p.cmd)){const q=pending(c);if(!q)return {error:'There is no planned meeting any more.'};
+      e.interaction=q.id;e.date=q.date;if(p.cmd==='confirm'){if('notes' in p.o)e.summary=q.summary??null;if('next' in p.o)e.next_steps=nextOf(q)}}
+    if(p.cmd==='prefer')e.preferred=(c.preferred||{})[p.pos[1]]??null;
+    if(p.cmd==='points'){const u=points(c,p);e.points=u&&u.points_manual?u.points:null}
+    return {args,expect:e};
+  }
+
+  const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Math.floor(n));return d.toISOString().slice(0,10)};
+  function dates(D,c){                          /* last met and due, as crm.export works them out */
+    const met=c.meetings.filter(m=>D.meeting_kinds.includes(m.kind)&&['done','pending'].includes(m.status)).map(m=>m.date).sort().pop();
+    if(met&&(!c.last||met>c.last))c.last=met;
+    c.pending=c.meetings.some(m=>m.status==='pending'&&m.date===c.last);
+    c.due=c.frequency&&c.last?addDays(c.last,c.frequency*30.5):c.frequency?c.due:null}
+  const blank=(key,name)=>({key,name,group:null,company:null,role:null,frequency:null,status:'active',language:null,last:null,pending:false,overflow:null,due:null,plan:null,rank:null,
+    emails:[],phones:[],domains:[],linkedin_urls:[],preferred:{},aliases:[],roles:[],meetings:[],email_history:[],email_notes:[],notes:[],actions:[],suggestions:[],linkedin:null,profile:null,origin:null,history:[],upcoming:[],projects:[],birthday:null});
+  function apply(D,x){
+    const p=parse(x.args),ref='ref:'+x.uuid,o=p.o,today=D.today;let [c,m]=target(D,p);
+    if(p.cmd==='add'){c=blank(ref,p.pos[0]);c.group=o.group||null;c.company=o.company||null;c.role=o.role||null;c.frequency=o.freq?Number(o.freq):null;
+      if(o.email)c.emails.push(o.email);if(o.note)c.notes.push({id:ref,at:today,text:o.note,source:'phone'});D.contacts.push(c);return c}
+    if(!c)return null;
+    const list={email:c.emails,phone:c.phones,domain:c.domains,linkedin:c.linkedin_urls,alias:c.aliases};
+    if(p.cmd==='log'||p.cmd==='plan'){const [,kind,date]=p.pos,d=date||today,i={id:ref,date:d,kind,status:p.cmd==='log'?'done':'pending',summary:o.notes||'',next:o.next||null,source:'phone',files:[]};
+      const l=kind.startsWith('email')?c.email_history:c.meetings;l.push(i);l.sort((a,b)=>b.date.localeCompare(a.date));
+      if(p.cmd==='plan')c.upcoming.push({date:d,kind,interaction:ref,title:o.notes||'',time:null,event:null,location:null,points:[]});dates(D,c)}
+    if(p.cmd==='summary'){if('summary' in o){m.summary=o.summary;m.brief=null}if('next' in o){m.next=o.next||null;m.next_closed=null}if('kind' in o)m.kind=o.kind;dates(D,c)}
+    if(p.cmd==='set'){if('name' in o)c.name=o.name;if('group' in o)c.group=o.group||null;if('freq' in o)c.frequency=Number(o.freq)||null;if('status' in o)c.status=o.status;dates(D,c)}
+    if(p.cmd==='company'){c.company=p.pos[1];c.role=o.role||null}
+    if(p.cmd==='note'){const id=o.edit||o.remove;
+      if(!id)c.notes.unshift({id:ref,at:today,text:p.pos[1],source:'phone'});
+      else [c.notes,c.email_notes].forEach(l=>{const i=l.findIndex(n=>String(n.id)===String(id));if(i<0)return;if(o.remove)l.splice(i,1);else l[i]={...l[i],id:ref,text:p.pos[1]}})}
+    if(p.cmd==='email'||p.cmd==='phone'||p.cmd==='alias'){const v=p.pos[1],l=p.cmd==='email'&&v.startsWith('@')?c.domains:list[p.cmd],w=v.replace(/^@/,'');if(!l.includes(w))l.push(w)}
+    if(p.cmd==='remove'){const [,k,v]=p.pos;if(k==='role')c.roles=c.roles.filter(r=>String(r.id)!==v);else if(list[k]){const i=list[k].indexOf(v);if(i>=0)list[k].splice(i,1);if(c.preferred[k]===v)delete c.preferred[k]}}
+    if(p.cmd==='prefer'){const [,k,v]=p.pos;c.preferred={...c.preferred,[k]:v};const l=list[k],i=l?l.indexOf(v):-1;if(i>0){l.splice(i,1);l.unshift(v)}}
+    if(['confirm','move','cancel'].includes(p.cmd)){const q=pending(c);if(q){const d=p.pos[1];
+      if(d){q.date=d;c.upcoming.forEach(u=>{if(u.interaction===q.id)u.date=d})}
+      if(p.cmd!=='move'){q.status=p.cmd==='confirm'?'done':'cancelled';c.upcoming=c.upcoming.filter(u=>u.interaction!==q.id)}
+      if('notes' in o){q.summary=o.notes;q.brief=null}if('next' in o)q.next=o.next||null;
+      if(p.cmd==='cancel'&&c.last===q.date)c.last=c.meetings.filter(y=>D.meeting_kinds.includes(y.kind)&&y.status==='done').map(y=>y.date).sort().pop()||null;dates(D,c)}}
+    if(p.cmd==='points'){const u=points(c,p);if(u){u.points=o.set?o.set.split('\n'):[];u.points_manual=!!o.set}}
+    return c;
+  }
+  const WAIT=['waiting','applied'];
+  /* rows: crm_edits in any order. Changes D; -> the edits still open, in order, each with its contact and a label */
+  function overlay(D,rows){
+    const inCopy=new Set(D.replayed||[]),open=[];
+    [...rows].sort((a,b)=>(a.ord??a.id)-(b.ord??b.id)||a.id-b.id).forEach(x=>{
+      if(x.status==='dropped'||inCopy.has(x.uuid))return;
+      let c=null;const lab=label(D,x);
+      try{if(WAIT.includes(x.status))c=apply(D,x);else c=target(D,parse(x.args))[0]}catch(e){}
+      if(x.status!=='applied')open.push({...x,contact:c?c.key:null,name:c?c.name:'',label:lab})});
+    return open;
+  }
+  const FIELD={summary:'Summary',next_steps:'Next steps',kind:'Kind',name:'Name',group_name:'Type',frequency_months:'Every (months)',status:'Status',company:'Company',role:'Role',date:'Date',preferred:'Default',points:'Talking points'};
+  const show=v=>v===null||v===undefined||v===''?'(empty)':Array.isArray(v)?v.join('\n'):String(v);
+  function label(D,x){const p=parse(x.args),[c,m]=target(D,p),a=p.pos[1]||'',w={log:`Log ${p.pos[1]} on ${p.pos[2]}`,plan:`Plan ${p.pos[1]} on ${p.pos[2]}`,add:'New contact: '+p.pos[0],note:p.o.remove?'Remove a note':p.o.edit?'Correct a note':'Add note',
+      email:'Add email '+a,phone:'Add phone '+a,alias:'Add other name '+a,summary:'Edit '+(m?m.kind+' of '+m.date:'entry'),set:'Change details',company:'Change company to '+a,confirm:'Meeting happened',move:'Move meeting to '+a,cancel:'Meeting fell through',prefer:'Default '+a,remove:'Remove '+(a==='role'?'a role':p.pos[2]),points:'Talking points'}[p.cmd]||p.cmd;
+    return w}
+  /* a conflict, side by side: [[field, on the Mac, yours]] */
+  function versus(x){const p=parse(x.args),o=p.o,cur=x.current||{},
+      mine={summary:o.summary??o.notes,next_steps:o.next,kind:o.kind,name:o.name,group_name:o.group,frequency_months:o.freq,status:o.status,company:p.cmd==='company'?p.pos[1]:undefined,role:p.cmd==='company'?o.role||'':undefined,
+        date:['confirm','move'].includes(p.cmd)?p.pos[1]:undefined,preferred:p.cmd==='prefer'?p.pos[2]:undefined,points:p.cmd==='points'?(o.set||''):undefined};
+    if(p.cmd==='log'||p.cmd==='plan')return [['Entry',`${cur.kind} on ${cur.date}: ${show(cur.summary)}`,`${p.pos[1]} on ${p.pos[2]}: ${show(o.notes)}`]];
+    return Object.keys(cur).filter(f=>FIELD[f]).map(f=>[FIELD[f],show(cur[f]),f==='date'&&p.cmd==='cancel'?'fell through':mine[f]===undefined?'':show(mine[f])])}
+  return {parse,build,overlay,versus};
+})();
 /* Tabs: CRM (the page as it was), Contacts, Inbox, Tasks (Tiago, 23/12/2026). Inserted into crm.html's own script block
    by hub/front.py page_source(), so it shares $ esc api write toast modal D. Presentation only: every change goes
    through /api/crm (hub crm commands) or /api/task (Action Hub inbox proposals). "Ask Claude" only proposes.
-   On the phone (REMOTE) the same calls go to the online function supabase/functions/app: contact logs and notes join
-   the queue the Mac files, replies come from a pasted message, and tasks (once switched on) are live in Todoist. */
+   On the phone (REMOTE) CRM edits go to a queue the Mac writes into crm.db (edits.js, docs/crm-edits.sql); Claude, the
+   Inbox copy and tasks (once switched on) go through the online function supabase/functions/app. */
 const TABS=['crm','contacts','inbox','tasks'];
 let TAB='crm',TK=null,IN=null,ctSel=null,inSel=null,tkSel=null,fetching=false,dirty=false;
 const ASK={},RE={};   /* what each Claude box holds, by scope and id, so a re-render never loses it */
@@ -904,19 +1001,57 @@ document.addEventListener('input',e=>{if(e.target.closest('.pdet')&&!e.target.cl
 async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();if(TAB==='contacts')ctCard();return true}return false}
 
 /* ---------- the phone's online function (Todoist and Claude); it checks the session itself ---------- */
+let OPEN=[];                              /* CRM edits made on the phone that the Mac has not written yet */
 if(REMOTE){
-  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/crm':'crm','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone'};
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone'};
   const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
-  REMOTE.api=async(path,body)=>{
-    const route=ONLINE[path];if(!route)return base(path,body);
+  const post=async(path,body,extra)=>{       /* with his own session; {r, d}, r null when there was no answer */
     let s=session();if(!s||Date.now()>s.exp-60000){await base('/api/export');s=session()}   /* reading the copy renews the session */
-    if(!s||Date.now()>s.exp)return {ok:false,data:null,message:'No connection, or your session ended.'};
-    let r,d=null;
-    try{r=await fetch(C.url+'/functions/v1/app',{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+s.access,'Content-Type':'application/json'},body:JSON.stringify({...body,route})})}
-    catch(e){return {ok:false,data:null,message:route==='task'||route==='crm'?'No answer. Check whether it was saved before trying again.':'No connection.'}}   /* a change is never repeated by itself */
+    if(!s||Date.now()>s.exp)return {r:null,d:{message:'No connection, or your session ended.'},none:true};
+    let r,d=null;try{r=await fetch(C.url+path,{method:body?'POST':'GET',headers:{apikey:C.anon,Authorization:'Bearer '+s.access,'Content-Type':'application/json',...extra},body:body?JSON.stringify(body):undefined})}catch(e){return {r:null,d}}
     try{d=await r.json()}catch(e){}
-    return {ok:r.ok,data:d,message:(d&&d.message)||(r.ok?'':r.status===404?'This part is not online yet.':'The online function answered '+r.status+'.')}};
+    return {r,d}};
+  const fail=x=>({ok:false,data:null,message:x});
+  let rows=null;                         /* crm_edits; null = not read yet, so nothing can be edited */
+  async function copy(){
+    const [e,q]=await Promise.all([base('/api/export'),post('/rest/v1/crm_edits?select=id,ord,uuid,args,expect,status,message,current&status=neq.dropped&order=id.desc&limit=500')]);
+    if(!e.ok)return e;
+    if(q.r&&q.r.ok&&Array.isArray(q.d))rows=q.d;
+    const D=JSON.parse(JSON.stringify(e.data));OPEN=rows?EDITS.overlay(D,rows):[];
+    document.documentElement.classList.toggle('ro',!rows);document.documentElement.classList.toggle('phone',!!rows);
+    return {...e,data:D}}
+  async function edit(args){
+    if(!rows)return fail('Editing is not available right now: the queue could not be read.');
+    const b=EDITS.build(D,args);if(b.error)return fail(b.error);
+    const u=crypto.randomUUID(),send=()=>post('/rest/v1/crm_edits?on_conflict=uuid',{uuid:u,args:b.args,expect:b.expect},{Prefer:'resolution=ignore-duplicates,return=minimal'});
+    let x=await send();if(!x.r&&!x.none)x=await send();     /* same uuid: it can only be stored once */
+    if(!x.r)return fail(x.none?x.d.message:'No connection: not saved.');
+    return x.r.ok?{ok:true,data:null,message:'Saved. The Mac writes it into the CRM when it is awake.'}:fail('Not saved: the queue answered '+x.r.status+'.')}
+  REMOTE.decide=async(u,choice)=>{const x=await post('/rest/v1/rpc/decide_crm_edit',{edit:u,choice,new_uuid:crypto.randomUUID()});
+    toast(x.r&&x.r.ok?choice==='drop'?'Dropped.':'The Mac tries again with your choice.':'That did not work. Try again.',!(x.r&&x.r.ok));await refresh()};
+  async function follow(b){                  /* a follow-up is a Todoist task, through the shared writer */
+    if(!TK){const r=await REMOTE.api('/api/tasks');if(!r.ok)return r;TK=r.data}
+    const name=(PROJECTS.find(p=>p[0]===b.project)||[])[1]||'',last=name.split(' · ').pop(),p=TK.projects.find(x=>fold(x[1])===fold(last))||TK.projects.find(x=>x[1]==='Network');
+    const r=await REMOTE.api('/api/task',{op:'new',title:b.title,due:b.due||null,description:b.description||null,project:p?p[0]:null});TK=null;return r}
+  REMOTE.api=async(path,body)=>{
+    if(path==='/api/export')return copy();
+    if(path==='/api/crm')return edit(body.args);
+    if(path==='/api/propose')return follow(body);
+    const route=ONLINE[path];if(!route)return base(path,body);
+    const x=await post('/functions/v1/app',{...body,route});
+    if(!x.r)return fail(x.none?x.d.message:route==='task'?'No answer. Check whether it was saved before trying again.':'No connection.');   /* a change to a task is never repeated by itself */
+    return {ok:x.r.ok,data:x.d,message:(x.d&&x.d.message)||(x.r.ok?'':x.r.status===404?'This part is not online yet.':'The online function answered '+x.r.status+'.')}};
 }
+/* what became of the phone's edits: waiting, or for Tiago to decide. Both versions of a conflict are shown */
+const STATE={waiting:'waiting for the Mac',conflict:'changed on the Mac too: choose',held:'on hold',refused:'cannot go in'};
+const editRows=l=>l.map(x=>{const add=['log','plan'].includes(x.args[0]),gone=x.current&&'interaction' in x.current&&x.current.interaction===null;
+  return `<div class="edq ${esc(x.status)}"><b>${esc((x.name?x.name+': ':'')+x.label)}</b> <span class="tag">${STATE[x.status]||''}</span>${x.message&&x.status!=='waiting'&&x.status!=='conflict'?`<p class="src m0">${esc(x.message)}</p>`:''}
+   ${x.status==='conflict'?EDITS.versus(x).map(v=>`<div class="vs"><span class="src">${esc(v[0])}</span><p><b>On the Mac</b> ${esc(v[1])}</p>${v[2]?`<p><b>Yours</b> ${esc(v[2])}</p>`:''}</div>`).join(''):''}
+   <div class="f">${x.status==='conflict'?(add?`<button type="button" class="btn sm" data-dec="both|${esc(x.uuid)}">Keep both</button>`:gone?'':`<button type="button" class="btn sm" data-dec="mine|${esc(x.uuid)}">Keep mine</button>`)+`<button type="button" class="btn sm" data-dec="drop|${esc(x.uuid)}">Keep the Mac's</button>`:`<button type="button" class="btn sm" data-dec="drop|${esc(x.uuid)}">${x.status==='waiting'?'Undo':'Drop'}</button>`}</div></div>`}).join('');
+function bindDec(el){el.querySelectorAll('[data-dec]').forEach(b=>b.onclick=async()=>{const [ch,u]=b.dataset.dec.split('|');el.querySelectorAll('[data-dec]').forEach(z=>z.disabled=true);await REMOTE.decide(u,ch);if(!$('viewer').hidden)closeModal()})}
+function editBox(host,key){if(!host)return;const l=OPEN.filter(x=>x.contact===key);host.hidden=!l.length;host.innerHTML=l.length?`<h3>Your edits <small>${l.length}</small></h3>${editRows(l)}`:'';bindDec(host)}
+function editStat(){const n=OPEN.filter(x=>x.status!=='waiting').length;if(!OPEN.length)return;const b=document.createElement('button');b.type='button';b.className='stat sug';b.innerHTML=`<b>${n||OPEN.length}</b><span>${n?'edits to decide':'edits waiting'}</span>`;
+  b.onclick=()=>{modal('Your edits',editRows(OPEN));bindDec($('vbody'))};$('stats').appendChild(b)}
 
 /* ---------- Ask Claude ---------- */
 function askBox(host,scope,id,hint){
@@ -940,8 +1075,8 @@ function askBox(host,scope,id,hint){
     const c=host.querySelector('[data-clear]');if(c)c.onclick=()=>{s.res=null;draw()};
     const ap=host.querySelector('[data-apply]');if(ap)ap.onclick=async()=>{const todo=r.changes.filter(x=>!x.done&&!x.off);
       if(!todo.length)return toast('Nothing is selected.',true);s.busy=true;draw();let crm=false,task=false;
-      for(const x of todo){const a=x.type==='crm'?await api('/api/crm',REMOTE?x.body:{args:x.args}):await api('/api/task',x.body);
-        x.err=a.ok?null:a.message;if(a.ok){x.done=x.type==='crm'&&!REMOTE?'Saved in the CRM.':a.message;x.type==='crm'?crm=true:task=true}}
+      for(const x of todo){const a=x.type==='crm'?await api('/api/crm',{args:x.args}):await api('/api/task',x.body);
+        x.err=a.ok?null:a.message;if(a.ok){x.done=x.type==='crm'&&!REMOTE?'Saved in the CRM.':a.message||'Saved.';x.type==='crm'?crm=true:task=true}}
       s.busy=false;if(todo.every(x=>x.done))s.text='';
       if(crm)await refresh();if(task||TK)await loadTasks();redraw(k)};
   };
@@ -963,8 +1098,8 @@ function ctList(){
 function ctCard(){
   const c=D&&D.contacts.find(x=>x.key===ctSel);pane('contacts',!!c);
   if(!c){put('ctcard','<p class="empty">Pick a contact, or ask Claude about all of them.</p><section id="ctask"></section>');return askBox($('ctask'),'contacts',null,'e.g. who in payments have I not met since the summer?')}
-  const pf=c.preferred||{},ro=!!REMOTE;
-  put('ctcard',`${backBtn('contacts','All contacts')}<h2>${esc(c.name)}</h2><p class="meta">${esc([c.role,c.company].filter(Boolean).join(' · '))} <a href="#c-${esc(c.key)}">Open in CRM</a></p>
+  const pf=c.preferred||{},ro=document.documentElement.classList.contains('ro');
+  put('ctcard',`${backBtn('contacts','All contacts')}<h2>${esc(c.name)}</h2><p class="meta">${esc([c.role,c.company].filter(Boolean).join(' · '))} <a href="#c-${esc(c.key)}">Open in CRM</a></p><section id="cted" hidden></section>
    ${ro?`${[...c.emails,...c.phones].map(x=>`<p class="m0">${esc(x)}</p>`).join('')}<section id="ctask"></section>`:`<section id="ctask"></section>
    <section><h3>Details</h3><div class="form">${groupList()}
     <div class="f"><label>Name<input id="xn" value="${esc(c.name)}"></label><label>Type<input id="xg" list="groups" value="${esc(c.group||'')}"></label></div>
@@ -973,7 +1108,7 @@ function ctCard(){
    <section><h3>Emails and phones</h3>${detRows('Emails','email',c.emails,pf.email,true)}<div class="f"><input id="xe" type="email" placeholder="Add an email" aria-label="Add an email"><button type="button" class="btn" id="xego">Add</button></div>
     ${detRows('Phones','phone',c.phones,pf.phone,true)}<div class="f"><input id="xp" type="tel" placeholder="Add a phone" aria-label="Add a phone"><button type="button" class="btn" id="xpgo">Add</button></div></section>
    <section><h3>New note</h3><div class="f"><textarea id="xt" placeholder="Context or an open idea" aria-label="New note"></textarea></div><div class="f"><button type="button" class="btn" id="xtgo">Add note</button></div></section>`}`);
-  const k=c.key,v=id=>$(id).value.trim();
+  const k=c.key,v=id=>$(id).value.trim();editBox($('cted'),k);
   askBox($('ctask'),'contact',k,'e.g. log a call today about the new role, and remind me in two weeks');if(ro)return;
   $('xgo').onclick=()=>{const a=['set'];if(v('xn')&&v('xn')!==c.name)a.push('--name='+v('xn'));if(v('xg')!==(c.group||''))a.push('--group='+v('xg'));if(v('xf')&&Number(v('xf'))!==c.frequency)a.push('--freq='+v('xf'));if(v('xs')!==c.status)a.push('--status='+v('xs'));
     if(a.length===1)return toast('Nothing changed.');crmWrite([...a,'--',k])};
