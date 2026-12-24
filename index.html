@@ -202,7 +202,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
   </div>
   <div class="pane" id="pane-inbox" hidden>
     <div class="plist"><div class="tools"><input type="search" id="inq" placeholder="Search messages" aria-label="Search messages">
-      <select id="inview" aria-label="Show"><option value="reply">Needs a reply</option><option value="found">Found by the cloud check</option><option value="all">Everything</option><option value="done">Done</option><option value="ignored">Ignored</option></select>
+      <select id="inview" aria-label="Show"><option value="reply">Needs a reply</option><option value="found">Found by the cloud check</option><option value="all">Everything</option><option value="done">Done</option><option value="archived">Archived</option><option value="ignored">Ignored</option></select>
       <button class="btn go" id="infetch" type="button">Fetch</button></div>
       <div class="pstat" id="instat"></div><div class="scr" id="inlist"></div></div>
     <div class="pdet" id="incard"></div>
@@ -1047,7 +1047,7 @@ async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();i
 let ctSeen=null;                          /* the copy the open form in Contacts was drawn from */
 let OPEN=[];                              /* CRM edits made on the phone that the Mac has not written yet */
 if(REMOTE){
-  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone','/api/inbox/sent':'inboxsent','/api/inbox/ignore':'inboxignore','/api/fetch':'inboxfetch'};
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone','/api/inbox/sent':'inboxsent','/api/inbox/ignore':'inboxignore','/api/inbox/archive':'inboxarchive','/api/fetch':'inboxfetch'};
   const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
   const post=async(path,body,extra)=>{       /* with his own session; {r, d}, r null when there was no answer */
     let s=session();if(!s||Date.now()>s.exp-60000){await base('/api/export');s=session()}   /* reading the copy renews the session */
@@ -1262,30 +1262,33 @@ async function loadInbox(){
   const r=await api('/api/inbox');if(!r.ok){if(REMOTE&&!IN){$('inlist').innerHTML=`<p class="empty pad">${esc(r.message)}</p>`;pasteReply()}return toast(r.message,true)}IN=r.data;inList();inCard()}
 /* ignored: this message until a newer one comes, or its sender for good; both show only under Ignored */
 const ignoredBy=i=>i.sender&&(IN.ignored||[]).some(s=>s.key===i.sender)?'sender':i.skipped?'message':'';
-const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='ignored'?ignoredBy(i):!ignoredBy(i)&&(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel)))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
-function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
+const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='archived'||i.archived?v==='archived'&&i.archived:v==='ignored'?ignoredBy(i):!ignoredBy(i)&&(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel)))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
+function inStatus(){const s=IN.status,p=s.plaud,ts=[['email','Email'],['whatsapp','WhatsApp']].filter(([k])=>s[k]&&s[k].at).map(([k,n])=>`${n} ${esc(fmt(s[k].at))} ${esc(s[k].at.slice(11))}`).join(' · ');
   const bad=[['email','Email'],['whatsapp','WhatsApp'],['cloud','Cloud findings'],['plaud','Plaud check']].filter(([k])=>s[k]&&s[k].error).map(([k,n])=>`<span class="err">${n}: ${esc(s[k].error)}</span>`);
-  $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?(REMOTE?'Read by the Mac ':'Read ')+esc(fmt(ts))+' '+esc(ts.slice(11)):REMOTE?'The Mac has not sent the inbox yet.':'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
+  $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?'Read: '+ts:REMOTE?'The Mac has not sent the inbox yet.':'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
 function inList(){
   if(!IN)return;inStatus();const r=inRows(),gone=$('inview').value==='ignored'?IN.ignored||[]:[];let L;
   $('inlist').innerHTML=(gone.length?`<div class="gh">Ignored senders</div>${gone.map(s=>`<div class="row ig"><span class="nm">${esc(s.name)}<small>${s.key.startsWith('wa:')?'WhatsApp':esc(s.key.replace('email:',''))}</small></span><button type="button" class="lnk" data-back1="${esc(s.key)}">Bring back</button></div>`).join('')}`:'')+(r.length?'':`<p class="empty pad">${IN.items.length||REMOTE?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
    return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.sent==='waiting'?'<small>reply sent</small>':i.sent==='missing'?'<small>reply not found</small>':i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
 }
 /* after "Message sent": whether the answer was seen in the mailbox or chat; what was sent is then the last bubble */
-const sentLine=i=>!i.sent?'':`<p class="src">${i.sent==='found'?'Your reply was found: it is in the conversation below.':i.sent==='waiting'?`You sent a reply. ${i.channel==='email'?'The Mac looks for it in Gmail when it is awake.':'It shows here once WhatsApp on the Mac has it.'}`:`<span class="err">No sent reply was found ${i.channel==='email'?'in this Gmail thread':'in this chat on the Mac'}.</span>`}${i.sent==='found'?'':' <button type="button" class="lnk" id="iunsent">I did not send it</button>'}</p>`;
+const sentLine=i=>!i.sent?'':`<p class="src">${i.sent==='found'?'Your reply was found: it is in the conversation below.':i.sent==='waiting'?`You sent a reply. ${i.channel==='email'?(IN.live?'Gmail is read every 10 minutes.':'The Mac looks for it in Gmail when it is awake.'):'It shows here once WhatsApp on the Mac has it.'}`:`<span class="err">No sent reply was found ${i.channel==='email'?'in this Gmail thread':'in this chat on the Mac'}.</span>`}${i.sent==='found'?'':' <button type="button" class="lnk" id="iunsent">I did not send it</button>'}</p>`;
 async function ignore(what,on){const r=await api('/api/inbox/ignore',{...what,done:on});toast(r.message,!r.ok);if(r.ok){if(on)inSel=null;loadInbox()}}
 function inCard(){
   if(!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
   if(!i)return REMOTE?pasteReply():put('incard','<p class="empty">Pick a message.</p>');
   const ig=ignoredBy(i),talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
   put('incard',`${backBtn('inbox','Inbox')}<h2>${esc(i.subject||i.name)}</h2><p class="meta">${esc([chan[i.channel],i.name,i.address].filter(Boolean).join(' · '))}${i.contact?` · <a href="#c-${esc(i.contact)}">Open in CRM</a>`:''}${i.link?` · <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open the original</a>`:''}</p>
-   <div class="f">${talk&&!i.sent&&i.reply?'<button type="button" class="btn go" id="isent">Message sent</button>':''}<button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button>${ig?'':`<button type="button" class="btn" id="iskip">Ignore message</button>${i.sender?'<button type="button" class="btn" id="imute">Ignore sender</button>':''}`}</div>${ig?`<p class="src">${ig==='sender'?'You ignore this sender.':'You ignored this message.'} <button type="button" class="lnk" id="iback">Bring back</button></p>`:''}${sentLine(i)}
+   <div class="f">${talk&&!i.sent&&i.reply?'<button type="button" class="btn go" id="isent">Message sent</button>':''}<button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button>${IN.archive&&talk&&!i.archived?'<button type="button" class="btn" id="iarch">Archive</button>':''}${ig||i.archived?'':`<button type="button" class="btn" id="iskip">Ignore message</button>${i.sender?'<button type="button" class="btn" id="imute">Ignore sender</button>':''}`}</div>${ig?`<p class="src">${ig==='sender'?'You ignore this sender.':'You ignored this message.'} <button type="button" class="lnk" id="iback">Bring back</button></p>`:''}${i.archived?`<p class="src">Archived${i.channel==='email'?' in Gmail too':' here only'}. <button type="button" class="lnk" id="iunarch">Bring back</button></p>`:''}${sentLine(i)}
    <section class="talk">${i.messages.map(m=>`<div class="bub${m.me?' me':''}"><span class="src">${m.me?'You':esc(i.name)} · ${esc(fmt(m.at))} ${esc(m.at.slice(11))}</span><p>${esc(m.text||'(no text)')}</p></div>`).join('')}</section>
    ${talk?'<section id="reply"></section>':'<p class="src">Found by the cloud check. The Network CRM session files it.</p>'}<section id="inask"></section>`);
   const mark=async on=>{const r=await api('/api/inbox/sent',{id:i.id,done:on});toast(r.message,!r.ok);if(r.ok)loadInbox()};
   if($('isent'))$('isent').onclick=()=>mark(true);if($('iunsent'))$('iunsent').onclick=()=>mark(false);
   if($('iskip'))$('iskip').onclick=()=>ignore({id:i.id},true);if($('imute'))$('imute').onclick=()=>ignore({sender:i.sender},true);
   if($('iback'))$('iback').onclick=()=>ignore(ig==='sender'?{sender:i.sender}:{id:i.id},false);
+  /* an email is archived in Gmail first, which takes a moment: one click at a time */
+  const arch=(b,on)=>{if(b)b.onclick=async()=>{b.disabled=true;const r=await api('/api/inbox/archive',{id:i.id,done:on});toast(r.message,!r.ok);if(r.ok){if(on)inSel=null;loadInbox()}else b.disabled=false}};
+  arch($('iarch'),true);arch($('iunarch'),false);
   $('idone').onclick=async()=>{const r=await api('/api/inbox/done',{id:i.id,done:!i.done});toast(r.message,!r.ok);if(r.ok){if(!i.done)inSel=null;loadInbox()}};
   if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
   askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
@@ -1331,11 +1334,11 @@ $('tkq').oninput=tkList;$('tkprj').onchange=tkList;$('tkwhen').onchange=tkList;$
 $('inq').oninput=()=>IN&&inList();$('inview').onchange=()=>IN&&inList();
 /* on the phone Fetch asks the Mac, then looks for its new copy for two minutes */
 async function fetchFar(){
-  if(fetching)return;const at=()=>IN&&IN.status.email?JSON.stringify([IN.status.email,IN.status.whatsapp]):'',was=at();fetching=true;$('infetch').disabled=true;if(IN)inStatus();
+  if(fetching)return;const at=()=>IN?JSON.stringify([IN.live?0:IN.status.email,IN.status.whatsapp,IN.status.cloud]):'',was=at();fetching=true;$('infetch').disabled=true;if(IN)inStatus();
   const r=await api('/api/fetch',{go:true});let ok=false;
   for(let n=0;r.ok&&!ok&&n<12;n++){await new Promise(z=>setTimeout(z,10000));const x=await api('/api/inbox');if(x.ok){IN=x.data;ok=at()!==was}}
   fetching=false;$('infetch').disabled=false;if(IN){inList();if(ok&&!inSel)inCard()}
-  toast(!r.ok?r.message:ok?'Email and WhatsApp are up to date.':'The Mac did not answer: it is asleep or off. It reads them when it wakes.',!ok)}
+  toast(!r.ok?r.message:ok?'Email and WhatsApp are up to date.':IN&&IN.live?'Email is up to date. WhatsApp waits: the Mac is asleep or off.':'The Mac did not answer: it is asleep or off. It reads them when it wakes.',!ok)}
 $('infetch').onclick=async()=>{if(REMOTE)return fetchFar();if(fetching)return;fetching=true;$('infetch').disabled=true;IN=IN||{items:[],status:{}};inStatus();
   const r=await api('/api/fetch',{go:true});fetching=false;$('infetch').disabled=false;if(r.ok){IN=r.data;inList();if(!inSel||!IN.items.some(x=>x.id===inSel))inCard()}else{toast(r.message,true);inStatus()}};
 /* after every re-read of crm.db: lists follow, an open form or Claude answer stays */
