@@ -1018,7 +1018,7 @@ function tabTo(t,push){
 const pane=(t,on)=>$('pane-'+t).classList.toggle('open',on);
 const backBtn=(t,label)=>`<button type="button" class="btn back" data-back="${t}">← ${label}</button>`;
 function put(id,html){const el=$(id);el.innerHTML=html;el.scrollTop=0;dirty=false;const b=el.querySelector('[data-back]');
-  if(b)b.onclick=()=>{const t=b.dataset.back;if(t==='contacts')ctSel=null;if(t==='inbox')inSel=null;if(t==='tasks')tkSel=null;pane(t,false);({contacts:ctList,inbox:inList,tasks:tkList})[t]()}}
+  if(b)b.onclick=()=>{const t=b.dataset.back;if(t==='contacts')ctSel=null;if(t==='inbox')inSel=null;if(t==='tasks')tkSel=null;pane(t,false);({contacts:ctList,inbox:inList,tasks:tkList})[t]();({contacts:ctCard,inbox:inCard,tasks:tkCard})[t]();scrollTo(0,0)}}   /* the card too: on a phone it sits above the list */
 document.addEventListener('input',e=>{if(e.target.closest('.pdet')&&!e.target.closest('.ask'))dirty=true});
 async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();if(TAB==='contacts')ctCard();return true}return false}
 
