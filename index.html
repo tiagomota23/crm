@@ -66,7 +66,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;p
 #side,#card{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 80px)}
 #card{overflow:auto}#side{display:flex;flex-direction:column;overflow:hidden}#list{overflow:auto;flex:1}
 .row,.hd{display:grid;grid-template-columns:minmax(0,1fr) 78px 62px 62px;gap:8px;align-items:center}
-.row{padding:4px 12px;border:0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;line-height:1.35}
+.row{padding:4px 12px;border:0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;line-height:1.35}.row.ig{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:default}.row.ig .lnk{flex:none}
 .row:hover{background:var(--hover)}.row.sel{background:var(--sel)}
 .nm{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nm small{font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
@@ -82,7 +82,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;p
 .hd .sb[aria-sort=ascending] i,.hd .sb[aria-sort=descending] i{opacity:1;color:var(--sky)}
 .hd .n{font-weight:400;text-transform:none;letter-spacing:0;margin-left:4px}
 .gh{padding:3px 12px;font-size:11px;font-weight:600;color:var(--mute);background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.04em}
-.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}.mg select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.mg{min-width:0;overflow:hidden}.edq{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}.edq.conflict,.edq.held,.edq.refused{border-color:var(--pink)}.edq .vs p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
+.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}.mg select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.mg{min-width:0;overflow:hidden}.edq{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}.edq.conflict,.edq.held,.edq.refused{border-color:var(--pink)}.vs p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 #card{padding:18px 22px}
 #card h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 2px}
 .meta{color:var(--mute);margin:0 0 6px;font-size:14px}
@@ -120,6 +120,7 @@ section.prof{margin:0 0 16px}section.li{margin:0 0 16px}section.li .hl{margin:0 
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:end;white-space:normal}
 #viewer{position:fixed;inset:4vh 4vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;z-index:10;box-shadow:0 20px 60px rgba(0,0,0,.2)}
 #viewer[hidden]{display:none}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(92vw,480px);max-height:80vh;overflow:auto;box-sizing:border-box}dialog h3{margin-top:0}dialog::backdrop{background:var(--ink);opacity:.35}
 #viewer header{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 #viewer header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #vbody{padding:6px 18px 18px;overflow:auto;flex:1;font-size:14px}
@@ -201,7 +202,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
   </div>
   <div class="pane" id="pane-inbox" hidden>
     <div class="plist"><div class="tools"><input type="search" id="inq" placeholder="Search messages" aria-label="Search messages">
-      <select id="inview" aria-label="Show"><option value="reply">Needs a reply</option><option value="found">Found by the cloud check</option><option value="all">Everything</option><option value="done">Done</option></select>
+      <select id="inview" aria-label="Show"><option value="reply">Needs a reply</option><option value="found">Found by the cloud check</option><option value="all">Everything</option><option value="done">Done</option><option value="ignored">Ignored</option></select>
       <button class="btn go" id="infetch" type="button">Fetch</button></div>
       <div class="pstat" id="instat"></div><div class="scr" id="inlist"></div></div>
     <div class="pdet" id="incard"></div>
@@ -506,7 +507,7 @@ async function write(args,okMsg){
   if(busy)return false;busy=true;document.querySelectorAll('#card .btn').forEach(b=>b.disabled=true);
   const r=await api('/api/crm',{args});busy=false;
   if(!r.ok){toast(r.message||'The CRM refused the change.',true);document.querySelectorAll('#card .btn').forEach(b=>b.disabled=false);return false}
-  toast(okMsg||r.message||'Saved.');await refresh();return true;
+  toast((!r.kept&&okMsg)||r.message||'Saved.');await refresh();return true;
 }
 
 /* "Meetings" in the project selector (Tiago, 10/12/2026): every meeting, call or lunch from today on (planned or in the
@@ -928,6 +929,26 @@ const EDITS=(()=>{
     return {args,expect:e};
   }
 
+  /* Just before an edit is stored: S is what the form showed, N the newest copy with the waiting edits on top.
+     -> {args, expect} to store | {error} | {same} the CRM says it already | with `conflict` = what the CRM has now, for
+     Tiago to choose. The same rules as _check in hub/crm_replay.py, which still has the last word. */
+  const norm=v=>{if(typeof v==='string')v=v.replace(/\r\n/g,'\n').trim();return v===undefined||v===''||(Array.isArray(v)&&!v.length)?null:v};
+  const differ=(a,b)=>JSON.stringify(norm(a))!==JSON.stringify(norm(b));
+  function check(S,N,args){
+    const b=build(S,args);if(b.error||b.args[0]==='add')return b;
+    const inCopy=new Set(N.replayed||[]);        /* made offline and filed by now: only the Mac knows its new id */
+    if([...b.args,String(b.expect.interaction)].some(a=>{const m=a.match(/^(?:--[a-z]+=)?ref:([0-9a-f-]{36})$/);return m&&inCopy.has(m[1])}))return b;
+    const n=build(N,b.args);if(n.error)return n.error==='Nothing changed.'?{same:true}:n;
+    const p=parse(n.args),[c,m]=target(N,p),gone=x=>!x||x.status==='cancelled';
+    if(m&&gone(m))return {error:'That entry is no longer here.'};
+    if(p.cmd==='merge'&&(byInter(N,p.o.into)[0]!==c||gone(byInter(N,p.o.into)[1])))return {error:'The entry to keep is no longer here.'};
+    if(p.cmd==='log'||p.cmd==='plan'){
+      const one=inter(c).find(x=>x.date===p.pos[2]&&x.kind===p.pos[1]&&!gone(x));
+      if(one)n.conflict={id:one.id,date:one.date,kind:one.kind,status:one.status,summary:one.summary}}
+    else if(Object.keys(n.expect).some(f=>differ(n.expect[f],b.expect[f])))n.conflict=n.expect;
+    return n;
+  }
+
   const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Math.floor(n));return d.toISOString().slice(0,10)};
   function dates(D,c){                          /* last met and due, as crm.export works them out */
     const met=c.meetings.filter(m=>D.meeting_kinds.includes(m.kind)&&['done','pending'].includes(m.status)).map(m=>m.date).sort().pop();
@@ -993,7 +1014,7 @@ const EDITS=(()=>{
         date:['confirm','move'].includes(p.cmd)?p.pos[1]:undefined,preferred:p.cmd==='prefer'?p.pos[2]:undefined,points:p.cmd==='points'?(o.set||''):undefined};
     if(p.cmd==='log'||p.cmd==='plan')return [['Entry',`${cur.kind} on ${cur.date}: ${show(cur.summary)}`,`${p.pos[1]} on ${p.pos[2]}: ${show(o.notes)}`]];
     return Object.keys(cur).filter(f=>FIELD[f]).map(f=>[FIELD[f],show(cur[f]),f==='date'&&p.cmd==='cancel'?'fell through':mine[f]===undefined?'':show(mine[f])])}
-  return {parse,build,overlay,versus};
+  return {parse,build,check,apply,overlay,versus};
 })();
 /* Tabs: CRM (the page as it was), Contacts, Inbox, Tasks (Tiago, 23/12/2026). Inserted into crm.html's own script block
    by hub/front.py page_source(), so it shares $ esc api write toast modal D. Presentation only: every change goes
@@ -1023,9 +1044,10 @@ document.addEventListener('input',e=>{if(e.target.closest('.pdet')&&!e.target.cl
 async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();if(TAB==='contacts')ctCard();return true}return false}
 
 /* ---------- the phone's online function (Todoist and Claude); it checks the session itself ---------- */
+let ctSeen=null;                          /* the copy the open form in Contacts was drawn from */
 let OPEN=[];                              /* CRM edits made on the phone that the Mac has not written yet */
 if(REMOTE){
-  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone','/api/inbox/sent':'inboxsent','/api/fetch':'inboxfetch'};
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone','/api/inbox/sent':'inboxsent','/api/inbox/ignore':'inboxignore','/api/fetch':'inboxfetch'};
   const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
   const post=async(path,body,extra)=>{       /* with his own session; {r, d}, r null when there was no answer */
     let s=session();if(!s||Date.now()>s.exp-60000){await base('/api/export');s=session()}   /* reading the copy renews the session */
@@ -1042,14 +1064,28 @@ if(REMOTE){
     const D=JSON.parse(JSON.stringify(e.data));OPEN=rows?EDITS.overlay(D,rows):[];
     document.documentElement.classList.toggle('ro',!rows);document.documentElement.classList.toggle('phone',!!rows);
     return {...e,data:D}}
+  /* the CRM has something newer than his form: he chooses before anything is stored. '' = back to the form */
+  const choose=b=>new Promise(done=>{const add=['log','plan'].includes(b.args[0]),d=document.createElement('dialog');
+    d.innerHTML=`<h3>${add?'There is one already':'Changed since you opened it'}</h3>${vsRows({args:b.args,current:b.conflict},'In the CRM')}
+     <div class="f"><button type="button" class="btn go" value="${add?'both':'mine'}">Keep ${add?'both':'mine'}</button><button type="button" class="btn" value="theirs">Keep the CRM's</button><button type="button" class="btn" value="">Back</button></div>`;
+    d.querySelectorAll('button').forEach(x=>x.onclick=()=>d.close(x.value));d.onclose=()=>{d.remove();done(d.returnValue)};
+    document.body.appendChild(d);d.showModal()});
   async function edit(args,content){
     if(!rows)return fail('Editing is not available right now: the queue could not be read.');
-    const b=EDITS.build(D,args);if(b.error)return fail(b.error);
-    const u=crypto.randomUUID(),send=()=>post('/rest/v1/crm_edits?on_conflict=uuid',{uuid:u,args:b.args,expect:b.expect},{Prefer:'resolution=ignore-duplicates,return=minimal'});
+    const S=TAB==='contacts'&&ctSeen||D;    /* what the form showed; D may be newer by now */
+    let b=EDITS.build(S,args);if(b.error)return fail(b.error);
+    const now=await copy();if(now.ok)b=EDITS.check(S,now.data,args);
+    if(b.error)return fail(b.error);
+    if(b.same)return {ok:true,kept:true,data:null,message:'The CRM says that already.'};
+    const say=b.conflict?await choose(b):'mine';
+    if(!say)return fail('Not saved. Your text is still in the form.');
+    if(say==='theirs')return {ok:true,kept:true,data:null,message:"Kept the CRM's version."};
+    const u=crypto.randomUUID(),send=()=>post('/rest/v1/crm_edits?on_conflict=uuid',{uuid:u,args:b.args,expect:b.expect,...(say==='both'?{anyway:true}:{})},{Prefer:'resolution=ignore-duplicates,return=minimal'});
     if(content){const f=()=>post('/rest/v1/crm_edit_files?on_conflict=uuid',{uuid:u,content},{Prefer:'resolution=ignore-duplicates,return=minimal'});
       let y=await f();if(!y.r&&!y.none)y=await f();if(!y.r||!y.r.ok)return fail('The file did not go up: nothing was saved.')}
     let x=await send();if(!x.r&&!x.none)x=await send();     /* same uuid: it can only be stored once */
     if(!x.r)return fail(x.none?x.d.message:'No connection: not saved.');
+    if(x.r.ok)try{EDITS.apply(S,{uuid:u,args:b.args})}catch(e){}      /* a second change from the same form starts from this one */
     return x.r.ok?{ok:true,data:null,message:'Saved. The Mac writes it into the CRM when it is awake.'}:fail('Not saved: the queue answered '+x.r.status+'.')}
   REMOTE.file=async(kind,id)=>{              /* a file of a CRM entry, from the online copy */
     if(String(id).startsWith('ref:'))throw new Error('the Mac has not filed it yet');
@@ -1074,9 +1110,10 @@ if(REMOTE){
 }
 /* what became of the phone's edits: waiting, or for Tiago to decide. Both versions of a conflict are shown */
 const STATE={waiting:'waiting for the Mac',conflict:'changed on the Mac too: choose',held:'on hold',refused:'cannot go in'};
+const vsRows=(x,where)=>EDITS.versus(x).map(v=>`<div class="vs"><span class="src">${esc(v[0])}</span><p><b>${where}</b> ${esc(v[1])}</p>${v[2]?`<p><b>Yours</b> ${esc(v[2])}</p>`:''}</div>`).join('');
 const editRows=l=>l.map(x=>{const add=['log','plan'].includes(x.args[0]),gone=x.current&&'interaction' in x.current&&x.current.interaction===null;
   return `<div class="edq ${esc(x.status)}"><b>${esc((x.name?x.name+': ':'')+x.label)}</b> <span class="tag">${STATE[x.status]||''}</span>${x.message&&x.status!=='waiting'&&x.status!=='conflict'?`<p class="src m0">${esc(x.message)}</p>`:''}
-   ${x.status==='conflict'?EDITS.versus(x).map(v=>`<div class="vs"><span class="src">${esc(v[0])}</span><p><b>On the Mac</b> ${esc(v[1])}</p>${v[2]?`<p><b>Yours</b> ${esc(v[2])}</p>`:''}</div>`).join(''):''}
+   ${x.status==='conflict'?vsRows(x,'On the Mac'):''}
    <div class="f">${x.status==='conflict'?(add?`<button type="button" class="btn sm" data-dec="both|${esc(x.uuid)}">Keep both</button>`:gone?'':`<button type="button" class="btn sm" data-dec="mine|${esc(x.uuid)}">Keep mine</button>`)+`<button type="button" class="btn sm" data-dec="drop|${esc(x.uuid)}">Keep the Mac's</button>`:`<button type="button" class="btn sm" data-dec="drop|${esc(x.uuid)}">${x.status==='waiting'?'Undo':'Drop'}</button>`}</div></div>`}).join('');
 function bindDec(el){el.querySelectorAll('[data-dec]').forEach(b=>b.onclick=async()=>{const [ch,u]=b.dataset.dec.split('|');el.querySelectorAll('[data-dec]').forEach(z=>z.disabled=true);await REMOTE.decide(u,ch);if(!$('viewer').hidden)closeModal()})}
 function editBox(host,key){if(!host)return;const l=OPEN.filter(x=>x.contact===key);host.hidden=!l.length;host.innerHTML=l.length?`<h3>Your edits <small>${l.length}</small></h3>${editRows(l)}`:'';bindDec(host)}
@@ -1126,6 +1163,7 @@ function ctList(){
     return h+`<button type="button" class="row ct ${c.key===ctSel?'sel':''}" data-k="${esc(c.key)}"><span class="nm">${esc(c.name)}${c.company?`<small>${esc(c.company)}</small>`:''}</span><span class="ty">${esc(c.emails[0]||'')}</span><span class="ty">${esc(c.phones[0]||'')}</span></button>`}).join('');
 }
 function ctCard(){
+  ctSeen=D;
   const c=D&&D.contacts.find(x=>x.key===ctSel);pane('contacts',!!c);
   if(!c){put('ctcard','<p class="empty">Pick a contact, or ask Claude about all of them.</p><section id="ctask"></section>');return askBox($('ctask'),'contacts',null,'e.g. who in payments have I not met since the summer?')}
   const pf=c.preferred||{},ro=document.documentElement.classList.contains('ro');
@@ -1222,27 +1260,32 @@ function newTask(parent){
 /* ---------- Inbox ---------- */
 async function loadInbox(){
   const r=await api('/api/inbox');if(!r.ok){if(REMOTE&&!IN){$('inlist').innerHTML=`<p class="empty pad">${esc(r.message)}</p>`;pasteReply()}return toast(r.message,true)}IN=r.data;inList();inCard()}
-const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
+/* ignored: this message until a newer one comes, or its sender for good; both show only under Ignored */
+const ignoredBy=i=>i.sender&&(IN.ignored||[]).some(s=>s.key===i.sender)?'sender':i.skipped?'message':'';
+const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='ignored'?ignoredBy(i):!ignoredBy(i)&&(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel)))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
 function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
   const bad=[['email','Email'],['whatsapp','WhatsApp'],['cloud','Cloud findings'],['plaud','Plaud check']].filter(([k])=>s[k]&&s[k].error).map(([k,n])=>`<span class="err">${n}: ${esc(s[k].error)}</span>`);
   $('instat').innerHTML=(fetching?'Reading email and WhatsApp…':ts?(REMOTE?'Read by the Mac ':'Read ')+esc(fmt(ts))+' '+esc(ts.slice(11)):REMOTE?'The Mac has not sent the inbox yet.':'Not read yet: press Fetch.')+(p&&p.manual?` · Plaud: <a href="${esc($('cloudcheck').href)}" target="_blank" rel="noopener">start the cloud check</a> (it also runs every 2 hours)`:p&&p.note?` · Plaud check ${esc(p.note)}`:'')+(bad.length?'<br>'+bad.join('<br>'):'')}
 function inList(){
-  if(!IN)return;inStatus();const r=inRows();let L;
-  $('inlist').innerHTML=(r.length?'':`<p class="empty pad">${IN.items.length||REMOTE?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
+  if(!IN)return;inStatus();const r=inRows(),gone=$('inview').value==='ignored'?IN.ignored||[]:[];let L;
+  $('inlist').innerHTML=(gone.length?`<div class="gh">Ignored senders</div>${gone.map(s=>`<div class="row ig"><span class="nm">${esc(s.name)}<small>${s.key.startsWith('wa:')?'WhatsApp':esc(s.key.replace('email:',''))}</small></span><button type="button" class="lnk" data-back1="${esc(s.key)}">Bring back</button></div>`).join('')}`:'')+(r.length?'':`<p class="empty pad">${IN.items.length||REMOTE?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
    return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.sent==='waiting'?'<small>reply sent</small>':i.sent==='missing'?'<small>reply not found</small>':i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
 }
 /* after "Message sent": whether the answer was seen in the mailbox or chat; what was sent is then the last bubble */
 const sentLine=i=>!i.sent?'':`<p class="src">${i.sent==='found'?'Your reply was found: it is in the conversation below.':i.sent==='waiting'?`You sent a reply. ${i.channel==='email'?'The Mac looks for it in Gmail when it is awake.':'It shows here once WhatsApp on the Mac has it.'}`:`<span class="err">No sent reply was found ${i.channel==='email'?'in this Gmail thread':'in this chat on the Mac'}.</span>`}${i.sent==='found'?'':' <button type="button" class="lnk" id="iunsent">I did not send it</button>'}</p>`;
+async function ignore(what,on){const r=await api('/api/inbox/ignore',{...what,done:on});toast(r.message,!r.ok);if(r.ok){if(on)inSel=null;loadInbox()}}
 function inCard(){
   if(!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
   if(!i)return REMOTE?pasteReply():put('incard','<p class="empty">Pick a message.</p>');
-  const talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
+  const ig=ignoredBy(i),talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
   put('incard',`${backBtn('inbox','Inbox')}<h2>${esc(i.subject||i.name)}</h2><p class="meta">${esc([chan[i.channel],i.name,i.address].filter(Boolean).join(' · '))}${i.contact?` · <a href="#c-${esc(i.contact)}">Open in CRM</a>`:''}${i.link?` · <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open the original</a>`:''}</p>
-   <div class="f">${talk&&!i.sent&&i.reply?'<button type="button" class="btn go" id="isent">Message sent</button>':''}<button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button></div>${sentLine(i)}
+   <div class="f">${talk&&!i.sent&&i.reply?'<button type="button" class="btn go" id="isent">Message sent</button>':''}<button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button>${ig?'':`<button type="button" class="btn" id="iskip">Ignore message</button>${i.sender?'<button type="button" class="btn" id="imute">Ignore sender</button>':''}`}</div>${ig?`<p class="src">${ig==='sender'?'You ignore this sender.':'You ignored this message.'} <button type="button" class="lnk" id="iback">Bring back</button></p>`:''}${sentLine(i)}
    <section class="talk">${i.messages.map(m=>`<div class="bub${m.me?' me':''}"><span class="src">${m.me?'You':esc(i.name)} · ${esc(fmt(m.at))} ${esc(m.at.slice(11))}</span><p>${esc(m.text||'(no text)')}</p></div>`).join('')}</section>
    ${talk?'<section id="reply"></section>':'<p class="src">Found by the cloud check. The Network CRM session files it.</p>'}<section id="inask"></section>`);
   const mark=async on=>{const r=await api('/api/inbox/sent',{id:i.id,done:on});toast(r.message,!r.ok);if(r.ok)loadInbox()};
   if($('isent'))$('isent').onclick=()=>mark(true);if($('iunsent'))$('iunsent').onclick=()=>mark(false);
+  if($('iskip'))$('iskip').onclick=()=>ignore({id:i.id},true);if($('imute'))$('imute').onclick=()=>ignore({sender:i.sender},true);
+  if($('iback'))$('iback').onclick=()=>ignore(ig==='sender'?{sender:i.sender}:{id:i.id},false);
   $('idone').onclick=async()=>{const r=await api('/api/inbox/done',{id:i.id,done:!i.done});toast(r.message,!r.ok);if(r.ok){if(!i.done)inSel=null;loadInbox()}};
   if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
   askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
@@ -1282,7 +1325,7 @@ function replyBox(i,re){
 TABS.forEach(t=>$('tab-'+t).onclick=()=>tabTo(t,true));
 $('ctlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){ctSel=r.dataset.k;ctList();ctCard()}});
 $('tklist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){tkSel=tkId(r.dataset.k);tkList();tkCard()}});
-$('inlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){inSel=r.dataset.k;inList();inCard()}});
+$('inlist').addEventListener('click',e=>{const b=e.target.closest('[data-back1]');if(b)return ignore({sender:b.dataset.back1},false);const r=e.target.closest('.row[data-k]');if(r){inSel=r.dataset.k;inList();inCard()}});
 $('ctq').oninput=ctList;$('ctmiss').onchange=ctList;$('ctst').onchange=ctList;
 $('tkq').oninput=tkList;$('tkprj').onchange=tkList;$('tkwhen').onchange=tkList;$('tknew').onclick=()=>newTask(null);
 $('inq').oninput=()=>IN&&inList();$('inview').onchange=()=>IN&&inList();
