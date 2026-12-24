@@ -82,7 +82,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:14px;p
 .hd .sb[aria-sort=ascending] i,.hd .sb[aria-sort=descending] i{opacity:1;color:var(--sky)}
 .hd .n{font-weight:400;text-transform:none;letter-spacing:0;margin-left:4px}
 .gh{padding:3px 12px;font-size:11px;font-weight:600;color:var(--mute);background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.04em}
-.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}html.phone [data-void],html.phone .sugs .acts,html.phone label:has(>.filein){display:none}.edq{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}.edq.conflict,.edq.held,.edq.refused{border-color:var(--pink)}.edq .vs p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
+.gh.day{color:var(--ink);position:sticky;top:0;z-index:1}.pad12{padding:12px}.mg select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.mg{min-width:0;overflow:hidden}.edq{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}.edq.conflict,.edq.held,.edq.refused{border-color:var(--pink)}.edq .vs p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}html.ro #card .ask .btn{display:inline-flex!important;align-items:center}.gp{padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 #card{padding:18px 22px}
 #card h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 2px}
 .meta{color:var(--mute);margin:0 0 6px;font-size:14px}
@@ -648,7 +648,7 @@ function card(k){
   const extraRoles=c.roles.filter(r=>r.source!=='linkedin').filter(r=>r.kind!=='main'||roleSpan(r)||r.role||r.org!==c.company).filter(r=>!(now&&fold(now.text).includes(fold(r.org))));
   const open=c.actions.filter(a=>!['done','dropped'].includes(a.status));
   const act=a=>li(a.due,`${esc(a.title)} <span class="tag ${a.status==='open'?'m':'p'}">${esc(a.status)}</span>${a.todoist&&/^[\w-]+$/.test(a.todoist)?` <a href="https://app.todoist.com/app/task/${esc(a.todoist)}">Todoist</a>`:''}<br><span class="src">hub ${esc(a.id)}${a.project?' · '+esc(a.project):''}${a.reason?' · '+esc(a.reason):''}</span>`);
-  const voidBtn=m=>`<span class="acts">${hasMore(m)?`<button type="button" class="btn sm" data-open="i${esc(m.id)}">Open</button>`:''}<button type="button" class="btn sm" data-edit="${esc(m.id)}">Edit</button>${m.status==='cancelled'?'':`<button type="button" class="btn sm" data-void="${esc(m.id)}">Void</button>`}</span>`;
+  const voidBtn=m=>`<span class="acts">${hasMore(m)?`<button type="button" class="btn sm" data-open="i${esc(m.id)}">Open</button>`:''}<button type="button" class="btn sm" data-edit="${esc(m.id)}">Edit</button>${m.status==='cancelled'?'':`<button type="button" class="btn sm" data-void="${esc(m.id)}">Void</button>${mergeable(c,m).length?`<button type="button" class="btn sm" data-merge="${esc(m.id)}">Merge</button>`:''}`}</span>`;
   const size=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
   /* the card shows a 2-3 line brief; the whole entry (summary, transcript, email thread) opens in a pop-up */
   const inter=(m,tag,extra='')=>{const t=shown(m),more=hasMore(m);
@@ -797,6 +797,15 @@ function bindCard(c,pend){
     save.onclick=()=>{const a=ptsArgs(f,u,['--contact='+k,'--date='+u.date]);if(!a)return toast('Nothing changed.');write(a,'Talking points saved.')};
     bindPtsReset(f,u,['--contact='+k,'--date='+u.date]);
   });
+  $('card').querySelectorAll('[data-merge]').forEach(b=>b.onclick=()=>{
+    const li=b.closest('li');if(li.querySelector('.mg'))return;const m=all.find(x=>String(x.id)===b.dataset.merge);if(!m)return;
+    const others=mergeable(c,m);
+    const f=document.createElement('div');f.className='form mg';f.style.gridColumn='1/-1';
+    f.innerHTML=`<label class="src">This entry is a duplicate of<select>${others.map(x=>`<option value="${esc(x.id)}">${esc(fmt(x.date)+' · '+x.kind+(x.summary?' · '+x.summary.slice(0,50):''))}</option>`).join('')}</select></label>
+     <p class="src m0">The chosen entry stays as it is and takes over the files, and the next steps if it has none. This entry goes, with its summary.</p>
+     <div class="f"><button type="button" class="btn go">Merge</button><button type="button" class="btn">Cancel</button></div>`;
+    li.appendChild(f);const [go,no]=f.lastElementChild.querySelectorAll('button');no.onclick=()=>f.remove();
+    go.onclick=()=>write(['merge','--into='+f.querySelector('select').value,'--',b.dataset.merge],'Merged.')});
   $('card').querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{
     const li=b.closest('li');if(li.querySelector('.vr'))return;
     const f=document.createElement('div');f.className='f vr';f.style.gridColumn='1/-1';
@@ -805,11 +814,13 @@ function bindCard(c,pend){
     f.querySelector('button').onclick=()=>{if(!inp.value.trim())return toast('Give a reason.',true);write(['void','--',b.dataset.void,inp.value.trim()],'Entry voided; it stays on record as cancelled.')};
   });
 }
+/* a duplicate can go into another entry of its contact, nearest date first */
+const mergeable=(c,m)=>[...c.meetings,...c.email_history].filter(x=>x!==m&&x.status!=='cancelled').sort((x,y)=>Math.abs(new Date(x.date)-new Date(m.date))-Math.abs(new Date(y.date)-new Date(m.date)));
 function b64(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(file)})}
 /* the pop-up: the whole entry — full summary, next steps, what the mail scan found, attached files (text inline),
    and for an email the thread itself, read from Gmail on demand (read-only, nothing stored) */
 const urls=[];
-async function fileBlob(id,kind='file'){if(REMOTE)throw new Error('files open on the Mac');let r=await fetch('/api/'+kind+'/'+id,{headers:{'X-CRM-Token':TOKEN},cache:'no-store'});
+async function fileBlob(id,kind='file'){if(REMOTE)return REMOTE.file(kind,id);let r=await fetch('/api/'+kind+'/'+id,{headers:{'X-CRM-Token':TOKEN},cache:'no-store'});
   if(r.status===403&&await newToken())r=await fetch('/api/'+kind+'/'+id,{headers:{'X-CRM-Token':TOKEN},cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()}
 function download(blob,name){const u=URL.createObjectURL(blob);urls.push(u);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function modal(title,html){$('viewer').classList.add('sm');$('vname').textContent=title;$('vbody').innerHTML=html;$('viewer').hidden=false;$('vbody').scrollTop=0}
@@ -889,12 +900,13 @@ const EDITS=(()=>{
   /* the pending meeting the command will act on: the latest date, then the newest */
   const pending=c=>c.meetings.filter(m=>m.status==='pending').sort((a,b)=>b.date.localeCompare(a.date)||(isRef(b.id)-isRef(a.id))||(isRef(a.id)?0:b.id-a.id))[0]||null;
   const target=(D,p)=>{
-    if(p.cmd==='summary')return byInter(D,p.pos[0]);
+    if(['summary','void','merge','attach'].includes(p.cmd))return byInter(D,p.pos[0]);
+    if(p.cmd==='suggest')return [D.contacts.find(c=>(c.suggestions||[]).some(s=>String(s.id)===(p.o.accept||p.o.dismiss)))||null,null];
     if(p.cmd==='points')return p.o.interaction?byInter(D,p.o.interaction):[D.contacts.find(c=>c.key===p.o.contact)||null,null];
     return [p.cmd==='add'?null:D.contacts.find(c=>c.key===p.pos[0])||null,null]};
   const points=(c,p)=>(c.upcoming||[]).find(u=>p.o.interaction?String(u.interaction)===p.o.interaction:u.date===p.o.date);
   const nextOf=m=>m.next||m.next_closed||null;
-  const ALLOWED=['add','log','plan','note','email','phone','alias','summary','set','company','confirm','move','cancel','prefer','remove','points'];
+  const ALLOWED=['add','log','plan','note','email','phone','alias','summary','set','company','confirm','move','cancel','prefer','remove','points','void','merge','suggest','attach'];
 
   function build(D,args){
     let p=parse(args);if(!ALLOWED.includes(p.cmd))return {error:'That is done on the Mac.'};
@@ -906,6 +918,7 @@ const EDITS=(()=>{
       if(!Object.keys(p.o).length)return {error:'Nothing changed.'};
       if('summary' in p.o)e.summary=m.summary??null;if('next' in p.o)e.next_steps=nextOf(m);if('kind' in p.o)e.kind=m.kind;
     }
+    if(p.cmd==='void'||p.cmd==='merge')e.summary=m.summary??null;
     if(p.cmd==='set')[['name','name','name'],['group','group_name','group'],['freq','frequency_months','frequency'],['status','status','status']].forEach(([o,f,k])=>{if(o in p.o)e[f]=c[k]??null});
     if(p.cmd==='company'){e.company=c.company??null;e.role=c.role??null}
     if(['confirm','move','cancel'].includes(p.cmd)){const q=pending(c);if(!q)return {error:'There is no planned meeting any more.'};
@@ -933,6 +946,14 @@ const EDITS=(()=>{
       const l=kind.startsWith('email')?c.email_history:c.meetings;l.push(i);l.sort((a,b)=>b.date.localeCompare(a.date));
       if(p.cmd==='plan')c.upcoming.push({date:d,kind,interaction:ref,title:o.notes||'',time:null,event:null,location:null,points:[]});dates(D,c)}
     if(p.cmd==='summary'){if('summary' in o){m.summary=o.summary;m.brief=null}if('next' in o){m.next=o.next||null;m.next_closed=null}if('kind' in o)m.kind=o.kind;dates(D,c)}
+    if(p.cmd==='void'||p.cmd==='merge'){
+      if(p.cmd==='void')m.status='cancelled';
+      else {const k=byInter(D,o.into)[1],out=l=>{const i=l.indexOf(m);if(i>=0)l.splice(i,1)};out(c.meetings);out(c.email_history);[...c.meetings,...c.email_history].forEach(x=>x.folded&&out(x.folded));
+        if(k){if(!k.next&&m.next)k.next=m.next;k.files=[...(k.files||[]),...(m.files||[])]}}
+      c.upcoming=(c.upcoming||[]).filter(u=>u.interaction!==m.id);
+      if(c.last===m.date)c.last=c.meetings.filter(y=>D.meeting_kinds.includes(y.kind)&&y.status==='done').map(y=>y.date).sort().pop()||null;dates(D,c)}
+    if(p.cmd==='suggest')c.suggestions=c.suggestions.filter(s=>String(s.id)!==(o.accept||o.dismiss));
+    if(p.cmd==='attach')(m.files=m.files||[]).push({id:ref,name:p.pos[1],mime:'',size:0});
     if(p.cmd==='set'){if('name' in o)c.name=o.name;if('group' in o)c.group=o.group||null;if('freq' in o)c.frequency=Number(o.freq)||null;if('status' in o)c.status=o.status;dates(D,c)}
     if(p.cmd==='company'){c.company=p.pos[1];c.role=o.role||null}
     if(p.cmd==='note'){const id=o.edit||o.remove;
@@ -963,7 +984,8 @@ const EDITS=(()=>{
   const FIELD={summary:'Summary',next_steps:'Next steps',kind:'Kind',name:'Name',group_name:'Type',frequency_months:'Every (months)',status:'Status',company:'Company',role:'Role',date:'Date',preferred:'Default',points:'Talking points'};
   const show=v=>v===null||v===undefined||v===''?'(empty)':Array.isArray(v)?v.join('\n'):String(v);
   function label(D,x){const p=parse(x.args),[c,m]=target(D,p),a=p.pos[1]||'',w={log:`Log ${p.pos[1]} on ${p.pos[2]}`,plan:`Plan ${p.pos[1]} on ${p.pos[2]}`,add:'New contact: '+p.pos[0],note:p.o.remove?'Remove a note':p.o.edit?'Correct a note':'Add note',
-      email:'Add email '+a,phone:'Add phone '+a,alias:'Add other name '+a,summary:'Edit '+(m?m.kind+' of '+m.date:'entry'),set:'Change details',company:'Change company to '+a,confirm:'Meeting happened',move:'Move meeting to '+a,cancel:'Meeting fell through',prefer:'Default '+a,remove:'Remove '+(a==='role'?'a role':p.pos[2]),points:'Talking points'}[p.cmd]||p.cmd;
+      email:'Add email '+a,phone:'Add phone '+a,alias:'Add other name '+a,summary:'Edit '+(m?m.kind+' of '+m.date:'entry'),set:'Change details',company:'Change company to '+a,confirm:'Meeting happened',move:'Move meeting to '+a,cancel:'Meeting fell through',prefer:'Default '+a,remove:'Remove '+(a==='role'?'a role':p.pos[2]),points:'Talking points',
+      void:'Void '+(m?m.kind+' of '+m.date:'entry'),merge:'Merge '+(m?m.kind+' of '+m.date:'entry')+' into another',suggest:p.o.accept?'Accept a suggested action':'Dismiss a suggested action',attach:'Attach '+a}[p.cmd]||p.cmd;
     return w}
   /* a conflict, side by side: [[field, on the Mac, yours]] */
   function versus(x){const p=parse(x.args),o=p.o,cur=x.current||{},
@@ -1003,7 +1025,7 @@ async function crmWrite(args,ok){if(await write(args,ok)){dirty=false;ctList();i
 /* ---------- the phone's online function (Todoist and Claude); it checks the session itself ---------- */
 let OPEN=[];                              /* CRM edits made on the phone that the Mac has not written yet */
 if(REMOTE){
-  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone'};
+  const base=REMOTE.api,C=window.CRM_CONF,ONLINE={'/api/tasks':'tasks','/api/task':'task','/api/assist':'assist','/api/reply':'reply','/api/inbox':'inbox','/api/inbox/done':'inboxdone','/api/inbox/sent':'inboxsent','/api/fetch':'inboxfetch'};
   const session=()=>{try{return JSON.parse(localStorage.getItem('crm-session')||'null')}catch(e){return null}};
   const post=async(path,body,extra)=>{       /* with his own session; {r, d}, r null when there was no answer */
     let s=session();if(!s||Date.now()>s.exp-60000){await base('/api/export');s=session()}   /* reading the copy renews the session */
@@ -1020,13 +1042,20 @@ if(REMOTE){
     const D=JSON.parse(JSON.stringify(e.data));OPEN=rows?EDITS.overlay(D,rows):[];
     document.documentElement.classList.toggle('ro',!rows);document.documentElement.classList.toggle('phone',!!rows);
     return {...e,data:D}}
-  async function edit(args){
+  async function edit(args,content){
     if(!rows)return fail('Editing is not available right now: the queue could not be read.');
     const b=EDITS.build(D,args);if(b.error)return fail(b.error);
     const u=crypto.randomUUID(),send=()=>post('/rest/v1/crm_edits?on_conflict=uuid',{uuid:u,args:b.args,expect:b.expect},{Prefer:'resolution=ignore-duplicates,return=minimal'});
+    if(content){const f=()=>post('/rest/v1/crm_edit_files?on_conflict=uuid',{uuid:u,content},{Prefer:'resolution=ignore-duplicates,return=minimal'});
+      let y=await f();if(!y.r&&!y.none)y=await f();if(!y.r||!y.r.ok)return fail('The file did not go up: nothing was saved.')}
     let x=await send();if(!x.r&&!x.none)x=await send();     /* same uuid: it can only be stored once */
     if(!x.r)return fail(x.none?x.d.message:'No connection: not saved.');
     return x.r.ok?{ok:true,data:null,message:'Saved. The Mac writes it into the CRM when it is awake.'}:fail('Not saved: the queue answered '+x.r.status+'.')}
+  REMOTE.file=async(kind,id)=>{              /* a file of a CRM entry, from the online copy */
+    if(String(id).startsWith('ref:'))throw new Error('the Mac has not filed it yet');
+    const x=await post(`/rest/v1/crm_files?select=mime,content&kind=eq.${kind}&id=eq.${encodeURIComponent(id)}`);
+    if(!x.r||!x.r.ok)throw new Error(x.r?'the online copy answered '+x.r.status:'no connection');if(!x.d[0])throw new Error('not in the online copy yet');
+    return new Blob([Uint8Array.from(atob(x.d[0].content),ch=>ch.charCodeAt(0))],{type:x.d[0].mime||'application/octet-stream'})};
   REMOTE.decide=async(u,choice)=>{const x=await post('/rest/v1/rpc/decide_crm_edit',{edit:u,choice,new_uuid:crypto.randomUUID()});
     toast(x.r&&x.r.ok?choice==='drop'?'Dropped.':'The Mac tries again with your choice.':'That did not work. Try again.',!(x.r&&x.r.ok));await refresh()};
   async function follow(b){                  /* a follow-up is a Todoist task, through the shared writer */
@@ -1036,6 +1065,7 @@ if(REMOTE){
   REMOTE.api=async(path,body)=>{
     if(path==='/api/export')return copy();
     if(path==='/api/crm')return edit(body.args);
+    if(path==='/api/attach')return body.content.length>14e6?fail('From the phone a file can have up to 10 MB.'):edit(['attach','--',String(body.interaction),body.name],body.content);
     if(path==='/api/propose')return follow(body);
     const route=ONLINE[path];if(!route)return base(path,body);
     const x=await post('/functions/v1/app',{...body,route});
@@ -1190,7 +1220,7 @@ function newTask(parent){
 }
 
 /* ---------- Inbox ---------- */
-async function loadInbox(){if(REMOTE)$('infetch').hidden=true;   /* the Mac reads email and WhatsApp */
+async function loadInbox(){
   const r=await api('/api/inbox');if(!r.ok){if(REMOTE&&!IN){$('inlist').innerHTML=`<p class="empty pad">${esc(r.message)}</p>`;pasteReply()}return toast(r.message,true)}IN=r.data;inList();inCard()}
 const inRows=()=>{const v=$('inview').value,q=txt($('inq').value);return IN.items.filter(i=>(v==='all'||(v==='done'?i.done:!i.done&&(v==='reply'?i.reply:['cloud','plaud'].includes(i.channel))))&&q.every(w=>fold([i.name,i.subject,...i.messages.map(m=>m.text)].join(' ')).includes(w)))};
 function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].map(k=>s[k]).filter(x=>x&&x.at).map(x=>x.at).sort()[0];
@@ -1199,16 +1229,20 @@ function inStatus(){const s=IN.status,p=s.plaud,ts=['email','whatsapp','cloud'].
 function inList(){
   if(!IN)return;inStatus();const r=inRows();let L;
   $('inlist').innerHTML=(r.length?'':`<p class="empty pad">${IN.items.length||REMOTE?'Nothing here.':'Press Fetch to read email and WhatsApp.'}</p>`)+r.map(i=>{const d=i.at.slice(0,10),h=d===today()?'Today':fmt(d),g=h!==L?`<div class="gh">${h}</div>`:'';L=h;const m=i.messages[i.messages.length-1];
-   return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
+   return g+`<button type="button" class="row in ${i.id===inSel?'sel':''}" data-k="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.sent==='waiting'?'<small>reply sent</small>':i.sent==='missing'?'<small>reply not found</small>':i.contact?'':'<small>no CRM match</small>'}</span><span class="dt">${chan[i.channel]}</span><span class="mi">${m.me?'You: ':''}${esc(i.subject||m.text)}</span></button>`}).join('');
 }
+/* after "Message sent": whether the answer was seen in the mailbox or chat; what was sent is then the last bubble */
+const sentLine=i=>!i.sent?'':`<p class="src">${i.sent==='found'?'Your reply was found: it is in the conversation below.':i.sent==='waiting'?`You sent a reply. ${i.channel==='email'?'The Mac looks for it in Gmail when it is awake.':'It shows here once WhatsApp on the Mac has it.'}`:`<span class="err">No sent reply was found ${i.channel==='email'?'in this Gmail thread':'in this chat on the Mac'}.</span>`}${i.sent==='found'?'':' <button type="button" class="lnk" id="iunsent">I did not send it</button>'}</p>`;
 function inCard(){
   if(!IN)return;const i=IN.items.find(x=>x.id===inSel);pane('inbox',!!i);
   if(!i)return REMOTE?pasteReply():put('incard','<p class="empty">Pick a message.</p>');
   const talk=['email','whatsapp'].includes(i.channel),re=RE[i.id]=RE[i.id]||{how:'',text:'',note:'',busy:false};
   put('incard',`${backBtn('inbox','Inbox')}<h2>${esc(i.subject||i.name)}</h2><p class="meta">${esc([chan[i.channel],i.name,i.address].filter(Boolean).join(' · '))}${i.contact?` · <a href="#c-${esc(i.contact)}">Open in CRM</a>`:''}${i.link?` · <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open the original</a>`:''}</p>
-   <div class="f"><button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button></div>
+   <div class="f">${talk&&!i.sent&&i.reply?'<button type="button" class="btn go" id="isent">Message sent</button>':''}<button type="button" class="btn" id="idone">${i.done?'Back to inbox':'Done'}</button></div>${sentLine(i)}
    <section class="talk">${i.messages.map(m=>`<div class="bub${m.me?' me':''}"><span class="src">${m.me?'You':esc(i.name)} · ${esc(fmt(m.at))} ${esc(m.at.slice(11))}</span><p>${esc(m.text||'(no text)')}</p></div>`).join('')}</section>
    ${talk?'<section id="reply"></section>':'<p class="src">Found by the cloud check. The Network CRM session files it.</p>'}<section id="inask"></section>`);
+  const mark=async on=>{const r=await api('/api/inbox/sent',{id:i.id,done:on});toast(r.message,!r.ok);if(r.ok)loadInbox()};
+  if($('isent'))$('isent').onclick=()=>mark(true);if($('iunsent'))$('iunsent').onclick=()=>mark(false);
   $('idone').onclick=async()=>{const r=await api('/api/inbox/done',{id:i.id,done:!i.done});toast(r.message,!r.ok);if(r.ok){if(!i.done)inSel=null;loadInbox()}};
   if(talk){replyBox(i,re);const b=$('incard').querySelectorAll('.bub');if(b.length>2)$('incard').scrollTop=b[b.length-1].offsetTop-$('incard').offsetTop-12}
   askBox($('inask'),'message',i.id,'e.g. make this a task for Friday, or log it on the contact');
@@ -1252,7 +1286,14 @@ $('inlist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){
 $('ctq').oninput=ctList;$('ctmiss').onchange=ctList;$('ctst').onchange=ctList;
 $('tkq').oninput=tkList;$('tkprj').onchange=tkList;$('tkwhen').onchange=tkList;$('tknew').onclick=()=>newTask(null);
 $('inq').oninput=()=>IN&&inList();$('inview').onchange=()=>IN&&inList();
-$('infetch').onclick=async()=>{if(REMOTE||fetching)return;fetching=true;$('infetch').disabled=true;IN=IN||{items:[],status:{}};inStatus();
+/* on the phone Fetch asks the Mac, then looks for its new copy for two minutes */
+async function fetchFar(){
+  if(fetching)return;const at=()=>IN&&IN.status.email?JSON.stringify([IN.status.email,IN.status.whatsapp]):'',was=at();fetching=true;$('infetch').disabled=true;if(IN)inStatus();
+  const r=await api('/api/fetch',{go:true});let ok=false;
+  for(let n=0;r.ok&&!ok&&n<12;n++){await new Promise(z=>setTimeout(z,10000));const x=await api('/api/inbox');if(x.ok){IN=x.data;ok=at()!==was}}
+  fetching=false;$('infetch').disabled=false;if(IN){inList();if(ok&&!inSel)inCard()}
+  toast(!r.ok?r.message:ok?'Email and WhatsApp are up to date.':'The Mac did not answer: it is asleep or off. It reads them when it wakes.',!ok)}
+$('infetch').onclick=async()=>{if(REMOTE)return fetchFar();if(fetching)return;fetching=true;$('infetch').disabled=true;IN=IN||{items:[],status:{}};inStatus();
   const r=await api('/api/fetch',{go:true});fetching=false;$('infetch').disabled=false;if(r.ok){IN=r.data;inList();if(!inSel||!IN.items.some(x=>x.id===inSel))inCard()}else{toast(r.message,true);inStatus()}};
 /* after every re-read of crm.db: lists follow, an open form or Claude answer stays */
 function frontData(){ctList();if(TAB==='tasks')loadTasks()}
